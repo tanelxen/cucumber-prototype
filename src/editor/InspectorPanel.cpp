@@ -21,6 +21,7 @@
 #include "components/LightComponent.h"
 #include "components/MeshComponent.h"
 #include "components/MapComponent.h"
+#include "MapEditController.h"
 
 #include "scripting/ScriptRuntime.h"
 
@@ -252,9 +253,8 @@ void InspectorPanel::ProcessAssetInInspector(AssetDragPayload* data)
     if (data->type == AssetType_Map)
     {
         auto mapComponent = m_entity->addComponent<MapComponent>();
-        if (!g_UIManager || !g_UIManager->isMapEditing(mapComponent))
-            if (g_UIManager && !g_UIManager->isMapEditing(mapComponent))
-                g_UIManager->importMapAsset(mapComponent, data->path, true);
+        if (g_UIManager && !g_UIManager->mapEditController().isEditing(mapComponent))
+            g_UIManager->mapEditController().importAsset(mapComponent, data->path, true);
     }
     else if (data->type == AssetType_Audio)
     {

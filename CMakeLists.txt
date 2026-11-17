@@ -303,6 +303,8 @@ set(SRC_EDITOR
     
     src/editor/LevelEditState.cpp
     src/editor/LevelEditState.h
+    src/editor/MapEditController.cpp
+    src/editor/MapEditController.h
     src/editor/LevelFiles.cpp
     src/editor/LevelFiles.h
 

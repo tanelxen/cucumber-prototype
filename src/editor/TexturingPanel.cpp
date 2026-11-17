@@ -9,6 +9,7 @@
 #include "scene/SceneManager.h"
 #include "TextureLibrary.h"
 #include "UIManager.h"
+#include "MapEditController.h"
 #include "scene/World.h"
 
 #include <imgui.h>
@@ -44,7 +45,9 @@ void TexturingPanel::draw()
 
     auto* scene = SceneManager::Get().getActiveScene();
     MapComponent* map = scene ? scene->getMap() : nullptr;
-    LevelEditSession* session = g_UIManager && map ? g_UIManager->mapEditSession(map) : nullptr;
+    LevelEditSession* session = g_UIManager && map
+        ? g_UIManager->mapEditController().session(map)
+        : nullptr;
 
     if (!session)
     {

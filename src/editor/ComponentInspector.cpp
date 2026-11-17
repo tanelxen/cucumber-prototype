@@ -10,6 +10,7 @@
 #include "InspectorPanel.h"
 #include "AssetsPanel.h"
 #include "UIManager.h"
+#include "MapEditController.h"
 
 #include "core/ProjectManager.h"
 #include "scene/SceneManager.h"
@@ -362,29 +363,30 @@ static void DrawMapComponent(MapComponent* comp)
             const ImU32 color = isModel ? IM_COL32(80, 190, 110, 230) : IM_COL32(220, 100, 70, 230);
             ImGui::GetWindowDrawList()->AddRect(fieldMin, fieldMax, color, 0.0f, 0, 1.0f);
             
-            if (payload->IsDelivery() && isModel && g_UIManager && !g_UIManager->isMapEditing(comp))
+            if (payload->IsDelivery() && isModel && g_UIManager &&
+                !g_UIManager->mapEditController().isEditing(comp))
             {
-                g_UIManager->importMapAsset(comp, info->path, true);
+                g_UIManager->mapEditController().importAsset(comp, info->path, true);
             }
         }
         ImGui::EndDragDropTarget();
     }
     ImGui::PopStyleColor();
     
-    if (g_UIManager->isMapEditing(comp))
+    if (g_UIManager && g_UIManager->mapEditController().isEditing(comp))
     {
-        if (ImGui::Button("Done")) g_UIManager->endMapEdit(comp);
+        if (ImGui::Button("Done")) g_UIManager->mapEditController().end(comp);
         ImGui::SameLine();
-        if (ImGui::Button("Save")) g_UIManager->saveMapLevel(comp);
-        if (g_UIManager->isMapDirty(comp)) ImGui::TextColored(ImVec4(1, 0.7f, 0.2f, 1), "Unsaved changes");
+        if (ImGui::Button("Save")) g_UIManager->mapEditController().save(comp);
+        if (g_UIManager->mapEditController().isDirty(comp)) ImGui::TextColored(ImVec4(1, 0.7f, 0.2f, 1), "Unsaved changes");
         return;   // Reload / Bake / Rebuild UVs в режиме правки недоступны
     }
-    if (ImGui::Button("Edit") && g_UIManager) g_UIManager->beginMapEdit(comp);
+    if (ImGui::Button("Edit") && g_UIManager) g_UIManager->mapEditController().begin(comp);
     ImGui::SameLine();
     
     if (ImGui::Button("Reimport"))
     {
-        if (g_UIManager) g_UIManager->reimportMapSource(comp);
+        if (g_UIManager) g_UIManager->mapEditController().reimportSource(comp);
     }
     
     ImGui::SameLine();
