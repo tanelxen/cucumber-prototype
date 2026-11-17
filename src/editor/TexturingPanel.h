@@ -9,7 +9,7 @@
 #pragma once
 
 #include "EditorPanel.h"
-#include "level/FaceTexturing.h"
+#include "editing/FaceTexturing.h"
 
 #include <glm/glm.hpp>
 #include <string>

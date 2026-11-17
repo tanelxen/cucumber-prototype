@@ -9,7 +9,7 @@
 #pragma once
 
 #include "core/Bounds.h"
-#include "LevelDocument.h"
+#include "level/LevelDocument.h"
 
 #include <string>
 #include <vector>

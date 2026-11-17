@@ -26,7 +26,7 @@
 
 #include "EntityFactory.h"
 
-#include "level/LevelEditOverlay.h"
+#include "editing/LevelEditOverlay.h"
 #include "MapEditController.h"
 
 #define IMGUI_DEFINE_MATH_OPERATORS

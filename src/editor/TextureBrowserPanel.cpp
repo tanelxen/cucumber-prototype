@@ -11,7 +11,7 @@
 #include "scene/SceneManager.h"
 #include "TextureLibrary.h"
 #include "scene/World.h"
-#include "level/FaceTexturing.h"
+#include "editing/FaceTexturing.h"
 
 #include <imgui.h>
 

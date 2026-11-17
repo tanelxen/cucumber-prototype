@@ -6,8 +6,8 @@
 #include "LevelEditState.h"
 
 #include "components/MapComponent.h"
-#include "level/LevelEditMesh.h"
-#include "level/LevelEditSession.h"
+#include "editing/LevelEditMesh.h"
+#include "editing/LevelEditSession.h"
 
 LevelEditState::LevelEditState(MapComponent& map)
     : m_map(&map)

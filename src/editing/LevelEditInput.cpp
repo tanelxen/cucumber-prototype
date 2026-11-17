@@ -5,9 +5,9 @@
 
 #include "LevelEditInput.h"
 
-#include "EditorViewport.h"
+#include "editor/EditorViewport.h"
 
-#include "level/LevelEditSession.h"
+#include "LevelEditSession.h"
 
 #include <imgui.h>
 

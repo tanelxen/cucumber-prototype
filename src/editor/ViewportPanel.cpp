@@ -15,11 +15,11 @@
 #include "UIManager.h"
 #include "MapEditController.h"
 
-#include "level/LevelEditSession.h"
-#include "level/LevelEditOverlay.h"
-#include "level/FaceTexturing.h"
+#include "editing/LevelEditSession.h"
+#include "editing/LevelEditOverlay.h"
+#include "editing/FaceTexturing.h"
+#include "editing/LevelEditInput.h"
 
-#include "LevelEditInput.h"
 #include "ViewportAssetDrop.h"
 #include "ViewportGizmo.h"
 #include "ViewportPicking.h"

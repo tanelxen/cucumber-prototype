@@ -39,5 +39,5 @@ private:
     bool m_changed = false;
     MapComponent* m_map = nullptr;
     std::unique_ptr<LevelEditMesh> m_mesh;
-    std::unique_ptr<LevelEditSession> m_session;   // последним: его колбэк использует меш (уничтожается первым)
+    std::unique_ptr<LevelEditSession> m_session;   // объявим последним: его колбэк использует меш (уничтожается первым)
 };

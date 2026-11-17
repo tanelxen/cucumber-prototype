@@ -9,7 +9,7 @@
 #pragma once
 
 #include "EditMath.h"
-#include "LevelDocument.h"
+#include "level/LevelDocument.h"
 
 #include <cstdint>
 #include <vector>

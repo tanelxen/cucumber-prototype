@@ -6,7 +6,7 @@
 #include "LevelEditMesh.h"
 
 #include "renderer/GLState.h"
-#include "GeometryRevision.h"
+#include "level/GeometryRevision.h"
 #include "renderer/IndexBuffer.h"
 #include "editor/TextureLibrary.h"
 #include "renderer/VertexArray.h"

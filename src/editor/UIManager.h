@@ -8,7 +8,7 @@
 #pragma once
 
 #include "renderer/IViewProvider.h"
-#include "level/LevelWireframe.h"
+#include "editing/LevelWireframe.h"
 
 #include <vector>
 #include <filesystem>

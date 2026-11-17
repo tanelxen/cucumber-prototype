@@ -22,7 +22,7 @@
 
 #include "core/Bounds.h"
 #include "level/LevelDocument.h"
-#include "level/LevelHistory.h"
+#include "LevelHistory.h"
 
 #include <cstdint>
 #include <functional>

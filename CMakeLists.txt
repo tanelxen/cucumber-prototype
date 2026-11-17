@@ -176,42 +176,48 @@ set(SRC_LEVEL
     src/level/LevelDocumentIO.h
 )
 
-set(SRC_LEVEL_EDITOR
-    src/level/BlockTool.cpp
-    src/level/BlockTool.h
-    src/level/VertexTool.cpp
-    src/level/VertexTool.h
-    src/level/EditMath.cpp
-    src/level/EditMath.h
-    src/level/EditGeometry.cpp
-    src/level/EditGeometry.h
-    src/level/LevelEditMesh.cpp
-    src/level/LevelEditMesh.h
-    src/level/LevelEditOverlay.cpp
-    src/level/LevelEditOverlay.h
-    src/level/LevelEditSession.cpp
-    src/level/LevelEditSession.h
-    src/level/LevelHistory.cpp
-    src/level/LevelHistory.h
-    src/level/LevelPicking.cpp
-    src/level/LevelPicking.h
+set(SRC_EDITING
+    src/editing/BlockTool.cpp
+    src/editing/BlockTool.h
+    src/editing/VertexTool.cpp
+    src/editing/VertexTool.h
+    src/editing/EditMath.cpp
+    src/editing/EditMath.h
+    src/editing/EditGeometry.cpp
+    src/editing/EditGeometry.h
+    src/editing/LevelEditMesh.cpp
+    src/editing/LevelEditMesh.h
+    src/editing/LevelEditOverlay.cpp
+    src/editing/LevelEditOverlay.h
+    src/editing/LevelEditSession.cpp
+    src/editing/LevelEditSession.h
+    src/editing/LevelHistory.cpp
+    src/editing/LevelHistory.h
+    src/editing/LevelPicking.cpp
+    src/editing/LevelPicking.h
 
-    src/level/LevelTool.cpp
-    src/level/LevelTool.h
-    src/level/SelectTool.cpp
-    src/level/SelectTool.h
-    src/level/SolidBuilder.cpp
-    src/level/SolidBuilder.h
-    src/level/ViewportPointer.h
+    src/editing/LevelTool.cpp
+    src/editing/LevelTool.h
+    src/editing/SelectTool.cpp
+    src/editing/SelectTool.h
+    src/editing/SolidBuilder.cpp
+    src/editing/SolidBuilder.h
+    src/editing/ViewportPointer.h
     
-    src/level/FaceTexturing.cpp
-    src/level/FaceTexturing.h
+    src/editing/FaceTexturing.cpp
+    src/editing/FaceTexturing.h
+    src/editing/TexturePaste.h
     
-    src/level/LevelClipboard.cpp
-    src/level/LevelClipboard.h
+    src/editing/LevelClipboard.cpp
+    src/editing/LevelClipboard.h
     
-    src/level/LevelWireframe.cpp
-    src/level/LevelWireframe.h
+    src/editing/LevelWireframe.cpp
+    src/editing/LevelWireframe.h
+    
+    src/editing/LevelEditInput.cpp
+    src/editing/LevelEditInput.h
+    src/editing/LevelEditState.cpp
+    src/editing/LevelEditState.h
 )
 
 set(SRC_LIGHTMAP
@@ -253,8 +259,6 @@ set(SRC_AUDIO
 )
 
 set(SRC_EDITOR
-    ${SRC_LEVEL_EDITOR}
-
     src/editor/TextureLibrary.cpp
     src/editor/TextureLibrary.h
     
@@ -289,8 +293,7 @@ set(SRC_EDITOR
     
     src/editor/EditorWidgets.cpp
     src/editor/EditorWidgets.h
-    src/editor/LevelEditInput.cpp
-    src/editor/LevelEditInput.h
+
     src/editor/ViewportAssetDrop.cpp
     src/editor/ViewportAssetDrop.h
     src/editor/ViewportGizmo.cpp
@@ -301,8 +304,6 @@ set(SRC_EDITOR
     src/editor/ViewportToolbar.cpp
     src/editor/ViewportToolbar.h
     
-    src/editor/LevelEditState.cpp
-    src/editor/LevelEditState.h
     src/editor/MapEditController.cpp
     src/editor/MapEditController.h
     src/editor/LevelFiles.cpp
@@ -326,6 +327,7 @@ add_executable( ${PROJECT_NAME}
     ${SRC_PHYSICS}
     ${SRC_AUDIO}
     ${SRC_EDITOR}
+    ${SRC_EDITING}
 )
 
 source_group("Core" FILES ${SRC_CORE})
@@ -335,13 +337,13 @@ source_group("Components" FILES ${SRC_COMPONENTS})
 source_group("Renderer" FILES ${SRC_RENDERER})
 source_group("Geometry" FILES ${SRC_GEOMETRY})
 source_group("Level" FILES ${SRC_LEVEL})
-source_group("Editor/Level" FILES ${SRC_LEVEL_EDITOR})
 source_group("Lightmap" FILES ${SRC_LIGHTMAP})
 source_group("Scripting" FILES ${SRC_SCRIPTING})
 source_group("Physics" FILES ${SRC_PHYSICS})
 source_group("Audio" FILES ${SRC_AUDIO})
 source_group("Game UI" FILES ${SRC_GameUI})
 source_group("Editor" FILES ${SRC_EDITOR})
+source_group("Editing" FILES ${SRC_EDITING})
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE GLM_FORCE_XYZW_ONLY)
 

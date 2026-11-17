@@ -5,7 +5,7 @@
 
 #include "EditGeometry.h"
 
-#include "CookCommon.h"
+#include "level/CookCommon.h"
 
 #include <algorithm>
 #include <unordered_set>

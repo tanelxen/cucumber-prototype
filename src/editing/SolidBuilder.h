@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "LevelDocument.h"
+#include "level/LevelDocument.h"
 #include "geometry/Brush.h"
 
 #include <string>

@@ -8,10 +8,10 @@
 
 #pragma once
 
-#include "ViewportImageRect.h"
+#include "editor/ViewportImageRect.h"
 #include "core/Input.h"
 
-#include "level/ViewportPointer.h"
+#include "editing/ViewportPointer.h"
 
 #include <glm/glm.hpp>
 

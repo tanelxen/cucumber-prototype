@@ -13,7 +13,7 @@
 #include "LevelPicking.h"
 #include "SolidBuilder.h"
 #include "LevelTool.h"
-#include "TexturePaste.h"
+#include "editing/TexturePaste.h"
 #include "ViewportPointer.h"
 
 #include <functional>

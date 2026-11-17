@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "LevelDocument.h"
+#include "level/LevelDocument.h"
 #include "ViewportPointer.h"
 
 #include <cstdint>

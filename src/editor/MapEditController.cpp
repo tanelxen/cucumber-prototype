@@ -8,10 +8,10 @@
 #include "MapEditController.h"
 
 #include "components/MapComponent.h"
-#include "level/LevelEditSession.h"
+#include "editing/LevelEditSession.h"
+#include "editing/LevelEditState.h"
 #include "scene/Entity.h"
 #include "scene/World.h"
-#include "LevelEditState.h"
 #include "LevelFiles.h"
 
 MapEditController::MapEditController() = default;

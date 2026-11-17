@@ -7,8 +7,8 @@
 
 #include "components/MapComponent.h"
 #include "level/LevelDocument.h"
-#include "level/LevelEditMesh.h"
 #include "level/MapMesh.h"
+#include "editing/LevelEditMesh.h"
 
 namespace
 {

@@ -23,14 +23,17 @@
 #include <string>
 #include <vector>
 
+#include "EditGeometry.h"
+#include "LevelHistory.h"
+
 #include "core/Bounds.h"
 #include "renderer/Mesh.h"
 #include "renderer/RenderDevice.h"
-#include "level/EditGeometry.h"
+
 #include "level/ISurfaceGeometry.h"
 #include "level/MaterialTable.h"
 #include "level/LevelDocument.h"
-#include "level/LevelHistory.h"
+
 
 class VertexArray;
 class VertexBuffer;

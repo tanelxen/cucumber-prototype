@@ -5,7 +5,7 @@
 
 #include "LevelEditOverlay.h"
 
-#include "level/LevelEditSession.h"
+#include "editing/LevelEditSession.h"
 #include "renderer/OverlayRender.h"
 
 #include <imgui.h>

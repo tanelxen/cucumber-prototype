@@ -11,7 +11,7 @@
 
 #pragma once
 
-#include "LevelDocument.h"
+#include "level/LevelDocument.h"
 
 #include <cstdint>
 #include <optional>
