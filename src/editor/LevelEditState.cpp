@@ -5,18 +5,25 @@
 
 #include "LevelEditState.h"
 
+#include "components/MapComponent.h"
 #include "level/LevelEditMesh.h"
 #include "level/LevelEditSession.h"
 
-LevelEditState::LevelEditState(LevelDocument& level)
-    : m_mesh(std::make_unique<LevelEditMesh>())
+LevelEditState::LevelEditState(MapComponent& map)
+    : m_map(&map)
+    , m_mesh(std::make_unique<LevelEditMesh>())
 {
-    m_mesh->build(level);
-    m_session = std::make_unique<LevelEditSession>(level, [this, &level](const ChangeSet& changes)
+    m_mesh->build(map.level);
+    m_session = std::make_unique<LevelEditSession>(map.level, [this](const ChangeSet& changes)
     {
         m_changed = true;
-        m_mesh->apply(level, changes);
+        m_mesh->apply(m_map->level, changes);
     });
 }
 
 LevelEditState::~LevelEditState() = default;
+
+ISurfaceGeometry& LevelEditState::geometry()
+{
+    return *m_mesh;
+}

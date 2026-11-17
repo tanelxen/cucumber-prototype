@@ -515,7 +515,7 @@ void SceneSerializer::DeserializeEntity(const nlohmann::json& entityJson, Entity
             auto meshComp = static_cast<MapComponent*>(newComp);
             meshComp->load(compData);
             componentDataLoaded = true;
-            meshComp->loadTrenchBroomMap(path);
+            meshComp->loadLevel(path);
         }
         else if (compName == "RigidbodyComponent")
         {

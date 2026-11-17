@@ -362,29 +362,29 @@ static void DrawMapComponent(MapComponent* comp)
             const ImU32 color = isModel ? IM_COL32(80, 190, 110, 230) : IM_COL32(220, 100, 70, 230);
             ImGui::GetWindowDrawList()->AddRect(fieldMin, fieldMax, color, 0.0f, 0, 1.0f);
             
-            if (payload->IsDelivery() && isModel)
+            if (payload->IsDelivery() && isModel && g_UIManager && !g_UIManager->isMapEditing(comp))
             {
-                comp->importTrenchBroomMap(info->path, true);
+                g_UIManager->importMapAsset(comp, info->path, true);
             }
         }
         ImGui::EndDragDropTarget();
     }
     ImGui::PopStyleColor();
     
-    if (comp->isEditing())
+    if (g_UIManager->isMapEditing(comp))
     {
-        if (ImGui::Button("Done")) comp->endEdit();
+        if (ImGui::Button("Done")) g_UIManager->endMapEdit(comp);
         ImGui::SameLine();
-        if (ImGui::Button("Save")) comp->saveLevel();
-        if (comp->isLevelDirty()) ImGui::TextColored(ImVec4(1, 0.7f, 0.2f, 1), "Unsaved changes");
+        if (ImGui::Button("Save")) g_UIManager->saveMapLevel(comp);
+        if (g_UIManager->isMapDirty(comp)) ImGui::TextColored(ImVec4(1, 0.7f, 0.2f, 1), "Unsaved changes");
         return;   // Reload / Bake / Rebuild UVs в режиме правки недоступны
     }
-    if (ImGui::Button("Edit")) comp->beginEdit();
+    if (ImGui::Button("Edit") && g_UIManager) g_UIManager->beginMapEdit(comp);
     ImGui::SameLine();
     
     if (ImGui::Button("Reimport"))
     {
-        comp->reimportSource();
+        if (g_UIManager) g_UIManager->reimportMapSource(comp);
     }
     
     ImGui::SameLine();

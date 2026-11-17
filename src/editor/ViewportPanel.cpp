@@ -13,7 +13,6 @@
 #include "scene/Entity.h"
 
 #include "UIManager.h"
-#include "components/MapComponent.h"
 
 #include "level/LevelEditSession.h"
 #include "level/LevelEditOverlay.h"
@@ -32,7 +31,7 @@ namespace
     LevelEditSession* ActiveEditSession(WorldScene& scene)
     {
         auto* map = scene.getMap();
-        return map ? map->editSession() : nullptr;
+        return g_UIManager && map ? g_UIManager->mapEditSession(map) : nullptr;
     }
 }
 
@@ -198,7 +197,7 @@ void ViewportPanel::updateLevelEdit(WorldScene& scene, LevelEditSession& edit, b
         const LevelEditInput::ShortcutResult shortcuts = LevelEditInput::HandleShortcuts(edit);
         if (shortcuts.saveRequested)
         {
-            if (auto* map = scene.getMap()) map->saveLevel();
+            if (auto* map = scene.getMap()) m_manager->saveMapLevel(map);
         }
     }
 }
@@ -258,7 +257,7 @@ void ViewportPanel::draw()
             break;
 
         case ToolbarAction::Play:
-            if (auto* map = scene->getMap()) map->endEdit();
+            if (auto* map = scene->getMap()) m_manager->endMapEdit(map);
 
             m_isPlayViewport = true;
             SceneManager::Get().startSimulation();

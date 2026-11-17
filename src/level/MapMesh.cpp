@@ -14,10 +14,8 @@
 
 #include "renderer/GLState.h"
 #include "renderer/IndexBuffer.h"
-#include "assets/MapAsset.h"
 #include "renderer/RenderDevice.h"
 #include "assets/TextureManager.h"
-#include "editor/TextureLibrary.h"
 #include "renderer/VertexArray.h"
 #include "renderer/VertexBuffer.h"
 #include "GeometryRevision.h"
@@ -29,7 +27,6 @@
 
 #include <iostream>
 #include <string>
-#include <unordered_map>
 
 MapMesh::MapMesh() = default;
 
@@ -77,8 +74,8 @@ bool MapMesh::buildFrom(const CookFunction& cook)
     
     const auto resolveDimensions = [](const std::string& name)
     {
-        const auto& texture = TextureLibrary::Get().info(name);
-        return glm::ivec2(texture.width, texture.height);
+        const auto texture = TextureManager::Get().loadTexture(name);
+        return texture ? glm::ivec2(texture->getWidth(), texture->getHeight()) : glm::ivec2(256);
     };
     
     if (!cook(resolveDimensions, build, error))
@@ -94,7 +91,8 @@ bool MapMesh::buildFrom(const CookFunction& cook)
     {
         Surface surface;
         surface.m_name = "surface_" + buildSurface.materialName;
-        surface.materialSlot = m_materials.slot(buildSurface.materialName);
+        const auto texture = TextureManager::Get().loadTexture(buildSurface.materialName);
+        surface.materialSlot = m_materials.slot(buildSurface.materialName, texture ? texture->getHandle() : 0);
         surface.startIndex = buildSurface.startIndex;
         surface.count = buildSurface.count;
         m_surfaces.push_back(std::move(surface));

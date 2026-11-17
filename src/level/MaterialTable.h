@@ -14,12 +14,11 @@
 #include <vector>
 
 #include "renderer/Mesh.h"
-#include "editor/TextureLibrary.h"
 
 class MaterialTable
 {
 public:
-    uint32_t slot(const std::string& name)
+    uint32_t slot(const std::string& name, unsigned int textureHandle)
     {
         const auto it = m_slotByName.find(name);
         if (it != m_slotByName.end()) return it->second;
@@ -27,7 +26,7 @@ public:
         Material material;
         material.m_name = name;
         material.blendMode = BlendMode::Opaque;
-        material.albedoMap = TextureLibrary::Get().info(name).handle;
+        material.albedoMap = textureHandle;
         material.isEmbedded = false;
 
         const uint32_t newSlot = static_cast<uint32_t>(m_materials.size());

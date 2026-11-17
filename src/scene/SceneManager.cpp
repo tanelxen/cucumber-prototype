@@ -25,6 +25,7 @@ SceneManager& SceneManager::Get()
 
 void SceneManager::createNewScene(const std::string& name)
 {
+    if (g_UIManager) g_UIManager->endMapEdit();
     m_activeScene = std::make_unique<WorldScene>();
     m_activeScene->m_type = SceneType::Level;
     m_activeScene->m_filePath = name;
@@ -39,6 +40,7 @@ bool SceneManager::openFile(const std::string& filePath)
     
     if (SceneSerializer::LoadFile(newScene.get(), filePath))
     {
+        if (g_UIManager) g_UIManager->endMapEdit();
         m_activeScene = std::move(newScene);
         return true;
     }
@@ -99,6 +101,7 @@ void SceneManager::saveCurrent()
 bool SceneManager::enterPrefabEditMode(const std::string& prefabPath)
 {
     if (!m_activeScene || m_activeScene->isPrefabContext() || m_activeScene->isSimulationMode()) return false;
+    if (g_UIManager) g_UIManager->endMapEdit();
     
     std::cout << "[SceneManager] Сохранение сцены уровня в снапшот и переход в префаб..." << std::endl;
     
@@ -129,6 +132,7 @@ bool SceneManager::enterPrefabEditMode(const std::string& prefabPath)
 void SceneManager::exitPrefabEditMode()
 {
     if (!m_activeScene || !m_activeScene->isPrefabContext() || s_levelSnapshot.empty()) return;
+    if (g_UIManager) g_UIManager->endMapEdit();
     
     std::cout << "[SceneManager] Возврат на уровень и восстановление из снепшота" << std::endl;
     
@@ -149,6 +153,7 @@ void SceneManager::exitPrefabEditMode()
 void SceneManager::startSimulation()
 {
     if (!m_activeScene || m_activeScene->isSimulationMode()) return;
+    if (g_UIManager) g_UIManager->endMapEdit();
     
     std::cout << "[SceneManager] Создание снапшота сцены и запуск симуляции..." << std::endl;
     

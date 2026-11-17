@@ -11,10 +11,10 @@
 #include "scene/World.h"
 
 #include "lightmap/BakeLights.h"
-#include "lightmap/LightmapBaker.h"
-#include "editor/LevelFiles.h"
 #include "level/MapMesh.h"
-#include "level/LevelEditMesh.h"
+#include "level/LevelDocumentIO.h"
+
+#include <string_view>
 
 MapComponent::~MapComponent() = default;   // тело физики и состояние правки освобождают свои деструкторы
 
@@ -40,58 +40,15 @@ void MapComponent::load(const nlohmann::json& j)
 
 // --- Файлы ---
 
-bool MapComponent::rejectIfEditing()
-{
-    if (!m_edit) return false;
-
-    bakeStatus = "Exit edit mode first";
-    return true;
-}
-
-bool MapComponent::createEmptyLevel(const std::filesystem::path& relativePath)
-{
-    if (rejectIfEditing()) return false;
-
-    std::string error;
-    if (!LevelFiles::CreateEmpty(relativePath, error)) { bakeStatus = error; return false; }
-
-    return loadLevel(relativePath);   // выставит path и пустой меш
-}
-
-bool MapComponent::loadTrenchBroomMap(const std::filesystem::path& filepath)
-{
-    if (rejectIfEditing()) return false;
-    return LevelFiles::IsLevelFile(filepath.string()) ? loadLevel(filepath) : importTrenchBroomMap(filepath, false);
-}
-
-bool MapComponent::importTrenchBroomMap(const std::filesystem::path& mapFile, bool overwrite)
-{
-    if (rejectIfEditing()) return false;
-
-    std::filesystem::path levelPath;
-    std::string error;
-    if (!LevelFiles::Import(mapFile, overwrite, levelPath, error)) { bakeStatus = error; return false; }
-
-    return loadLevel(levelPath);
-}
-
-bool MapComponent::reimportSource()
-{
-    if (level.sourceMap.empty())
-    {
-        bakeStatus = "This level was not imported from a .map";
-        return false;
-    }
-    return importTrenchBroomMap(level.sourceMap, /*overwrite*/ true);
-}
-
 bool MapComponent::loadLevel(const std::filesystem::path& filepath)
 {
-    if (rejectIfEditing()) return false;
-
     LevelDocument loaded;
     std::string error;
-    if (!LevelFiles::Load(filepath, loaded, error)) { bakeStatus = error; return false; }
+    if (!LevelDocumentIO::Load(ProjectManager::Get().assetsPath() / filepath, loaded, error))
+    {
+        bakeStatus = "Level load failed: " + error;
+        return false;
+    }
 
     path = filepath.string();
     level = std::move(loaded);
@@ -103,17 +60,22 @@ bool MapComponent::loadLevel(const std::filesystem::path& filepath)
 
 bool MapComponent::saveLevel()
 {
-    if (!LevelFiles::IsLevelFile(path))
+    constexpr std::string_view extension = ".cmap.json";
+    if (path.size() < extension.size() ||
+        path.compare(path.size() - extension.size(), extension.size(), extension) != 0)
     {
         bakeStatus = "Nothing to save: no .cmap.json is loaded";
         return false;
     }
 
     std::string error;
-    if (!LevelFiles::Save(path, level, error)) { bakeStatus = error; return false; }
+    if (!LevelDocumentIO::Save(ProjectManager::Get().assetsPath() / path, level, error))
+    {
+        bakeStatus = "Save failed: " + error;
+        return false;
+    }
 
     m_levelDirty = false;
-    if (m_edit) m_edit->session().history().markSaved();
 
     return true;
 }
@@ -177,38 +139,7 @@ bool MapComponent::isLightmapOutdated() const
     return lightmap.isOutdated(CollectBakeLights(*owner->scene));
 }
 
-// --- Правка ---
-
-bool MapComponent::beginEdit()
-{
-    if (m_edit) return true;
-    if (isBaking()) { bakeStatus = "Cancel baking first"; return false; }
-    if (owner && owner->scene && owner->scene->isSimulationMode()) return false;
-
-    // Пустой компонент: заводим новый уровень рядом с остальными
-    if (path == kNoMap && !createEmptyLevel(LevelFiles::NextUntitledPath())) return false;
-
-    m_edit = std::make_unique<LevelEditState>(level);
-
-    bakeStatus = "Editing geometry";
-    return true;
-}
-
-void MapComponent::endEdit()
-{
-    if (!m_edit) return;
-
-    if (m_edit->session().history().isDirty()) m_levelDirty = true;
-    const bool geometryChanged = m_edit->changed();
-
-    m_edit.reset();                // до пересборки: статика вернётся к запечённому MapMesh
-    bakeStatus.clear();
-
-    if (geometryChanged) rebuildFromDocument();
-}
-
 const ISurfaceGeometry* MapComponent::renderGeometry() const
 {
-    if (m_edit) return &m_edit->mesh();   // идёт правка
-    return mesh.get();                    // запечённая геометрия (или nullptr)
+    return m_editorGeometry ? m_editorGeometry : mesh.get();
 }

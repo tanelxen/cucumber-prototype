@@ -44,7 +44,7 @@ void TexturingPanel::draw()
 
     auto* scene = SceneManager::Get().getActiveScene();
     MapComponent* map = scene ? scene->getMap() : nullptr;
-    LevelEditSession* session = map ? map->editSession() : nullptr;
+    LevelEditSession* session = g_UIManager && map ? g_UIManager->mapEditSession(map) : nullptr;
 
     if (!session)
     {

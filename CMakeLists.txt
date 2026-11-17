@@ -158,13 +158,6 @@ set(SRC_GEOMETRY
 )
 
 set(SRC_LEVEL
-    src/level/BlockTool.cpp
-    src/level/BlockTool.h
-    src/level/VertexTool.cpp
-    src/level/VertexTool.h
-    src/level/EditMath.cpp
-    src/level/EditMath.h
-    
     src/level/MapMesh.cpp
     src/level/MapMesh.h
 
@@ -172,10 +165,6 @@ set(SRC_LEVEL
     src/level/LevelCooker.h
     
     src/level/CookCommon.h
-    src/level/EditGeometry.cpp
-    src/level/EditGeometry.h
-    src/level/LevelEditMesh.cpp
-    src/level/LevelEditMesh.h
     
     src/level/GeometryRevision.h
     src/level/ISurfaceGeometry.h
@@ -185,6 +174,19 @@ set(SRC_LEVEL
     src/level/LevelDocument.h
     src/level/LevelDocumentIO.cpp
     src/level/LevelDocumentIO.h
+)
+
+set(SRC_LEVEL_EDITOR
+    src/level/BlockTool.cpp
+    src/level/BlockTool.h
+    src/level/VertexTool.cpp
+    src/level/VertexTool.h
+    src/level/EditMath.cpp
+    src/level/EditMath.h
+    src/level/EditGeometry.cpp
+    src/level/EditGeometry.h
+    src/level/LevelEditMesh.cpp
+    src/level/LevelEditMesh.h
     src/level/LevelEditOverlay.cpp
     src/level/LevelEditOverlay.h
     src/level/LevelEditSession.cpp
@@ -251,6 +253,8 @@ set(SRC_AUDIO
 )
 
 set(SRC_EDITOR
+    ${SRC_LEVEL_EDITOR}
+
     src/editor/TextureLibrary.cpp
     src/editor/TextureLibrary.h
     
@@ -329,6 +333,7 @@ source_group("Components" FILES ${SRC_COMPONENTS})
 source_group("Renderer" FILES ${SRC_RENDERER})
 source_group("Geometry" FILES ${SRC_GEOMETRY})
 source_group("Level" FILES ${SRC_LEVEL})
+source_group("Editor/Level" FILES ${SRC_LEVEL_EDITOR})
 source_group("Lightmap" FILES ${SRC_LIGHTMAP})
 source_group("Scripting" FILES ${SRC_SCRIPTING})
 source_group("Physics" FILES ${SRC_PHYSICS})

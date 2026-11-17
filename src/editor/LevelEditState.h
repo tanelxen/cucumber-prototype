@@ -9,18 +9,19 @@
 
 #pragma once
 
-#include "level/LevelDocument.h"
+#include "level/ISurfaceGeometry.h"
 
 #include <memory>
 
+struct MapComponent;
 class LevelEditSession;
 class LevelEditMesh;
 
 class LevelEditState
 {
 public:
-    // level должен пережить это состояние (сессия хранит ссылку; MapComponent объявляет level раньше)
-    explicit LevelEditState(LevelDocument& level);
+    // The map and its document must outlive the edit state.
+    explicit LevelEditState(MapComponent& map);
     ~LevelEditState();
 
     // Колбэк сессии захватывает this
@@ -28,13 +29,15 @@ public:
     LevelEditState& operator=(const LevelEditState&) = delete;
 
     LevelEditSession& session() { return *m_session; }
-    LevelEditMesh& mesh() { return *m_mesh; }
+    ISurfaceGeometry& geometry();
+    MapComponent& map() const { return *m_map; }
 
     // Геометрия менялась с момента создания: при выходе из правки нужно пересобрать запечённый меш и физику
     bool changed() const { return m_changed; }
 
 private:
     bool m_changed = false;
+    MapComponent* m_map = nullptr;
     std::unique_ptr<LevelEditMesh> m_mesh;
     std::unique_ptr<LevelEditSession> m_session;   // последним: его колбэк использует меш (уничтожается первым)
 };

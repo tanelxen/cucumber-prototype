@@ -13,6 +13,7 @@
 #include <vector>
 #include <filesystem>
 #include <string>
+#include <memory>
 #include <glm/glm.hpp>
 
 class EditorPanel;
@@ -29,6 +30,9 @@ struct ViewDesc;
 
 class Material;
 class Entity;
+struct MapComponent;
+class LevelEditSession;
+class LevelEditState;
 
 class UIManager : public IViewProvider
 {
@@ -41,6 +45,14 @@ public:
     void setEntity(Entity* entity);
     void setMaterial(Material* material);
     void drawEntityCreationMenu(WorldScene& scene, const glm::vec3& position);
+    bool beginMapEdit(MapComponent* map);
+    void endMapEdit(MapComponent* map = nullptr);
+    bool isMapEditing(const MapComponent* map) const;
+    bool isMapDirty(const MapComponent* map) const;
+    LevelEditSession* mapEditSession(MapComponent* map) const;
+    bool saveMapLevel(MapComponent* map);
+    bool importMapAsset(MapComponent* map, const std::filesystem::path& source, bool overwrite = false);
+    bool reimportMapSource(MapComponent* map);
     
     void showTextureBrowser();
     
@@ -78,6 +90,7 @@ private:
     std::string m_projectError;
     
     LevelWireframe m_levelWireframe;
+    std::unique_ptr<LevelEditState> m_levelEdit;
 };
 
 inline UIManager* g_UIManager;

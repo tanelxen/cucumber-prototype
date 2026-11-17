@@ -252,7 +252,9 @@ void InspectorPanel::ProcessAssetInInspector(AssetDragPayload* data)
     if (data->type == AssetType_Map)
     {
         auto mapComponent = m_entity->addComponent<MapComponent>();
-        mapComponent->importTrenchBroomMap(data->path, true);
+        if (!g_UIManager || !g_UIManager->isMapEditing(mapComponent))
+            if (g_UIManager && !g_UIManager->isMapEditing(mapComponent))
+                g_UIManager->importMapAsset(mapComponent, data->path, true);
     }
     else if (data->type == AssetType_Audio)
     {

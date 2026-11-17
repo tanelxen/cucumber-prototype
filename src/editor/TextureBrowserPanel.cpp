@@ -6,6 +6,7 @@
 #include "TextureBrowserPanel.h"
 
 #include "components/MapComponent.h"
+#include "UIManager.h"
 #include "scene/SceneManager.h"
 #include "TextureLibrary.h"
 #include "scene/World.h"
@@ -236,7 +237,7 @@ void TextureBrowserPanel::draw()
 
     auto* scene = SceneManager::Get().getActiveScene();
     MapComponent* map = scene ? scene->getMap() : nullptr;
-    LevelEditSession* session = map ? map->editSession() : nullptr;
+    LevelEditSession* session = g_UIManager && map ? g_UIManager->mapEditSession(map) : nullptr;
 
     // ---- Что сейчас можно текстурировать ----
     std::vector<FaceRef> targets;

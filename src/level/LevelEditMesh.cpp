@@ -9,13 +9,11 @@
 #include "GeometryRevision.h"
 #include "renderer/IndexBuffer.h"
 #include "editor/TextureLibrary.h"
-#include "assets/TextureManager.h"
 #include "renderer/VertexArray.h"
 #include "renderer/VertexBuffer.h"
 
 #include <glad/glad.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <iostream>
 
@@ -126,7 +124,7 @@ void LevelEditMesh::rebuildSurfaces()
     {
         Surface surface;
         surface.m_name = "surface_" + chunk->material;
-        surface.materialSlot = m_materials.slot(chunk->material);
+        surface.materialSlot = m_materials.slot(chunk->material, TextureLibrary::Get().info(chunk->material).handle);
         surface.startIndex = chunk->indexStart;
         surface.count = chunk->indexCount;
 

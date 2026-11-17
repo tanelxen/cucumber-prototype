@@ -20,6 +20,7 @@
 
 #include "scene/SceneManager.h"
 #include "scene/World.h"
+#include "scene/Entity.h"
 #include "scripting/ScriptEngine.h"
 #include "core/ProjectManager.h"
 
@@ -27,6 +28,9 @@
 
 #include "components/MapComponent.h"
 #include "level/LevelEditOverlay.h"
+#include "level/LevelEditSession.h"
+#include "LevelEditState.h"
+#include "LevelFiles.h"
 
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include <imgui.h>
@@ -43,6 +47,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <filesystem>
 #include <algorithm>
 
@@ -96,8 +101,100 @@ UIManager::UIManager()
 
 UIManager::~UIManager()
 {
+    endMapEdit();
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
+}
+
+bool UIManager::beginMapEdit(MapComponent* map)
+{
+    if (!map) return false;
+    if (isMapEditing(map)) return true;
+    endMapEdit();
+
+    if (map->isBaking())
+    {
+        map->bakeStatus = "Cancel baking first";
+        return false;
+    }
+    if (map->owner && map->owner->scene && map->owner->scene->isSimulationMode()) return false;
+    if (map->path == MapComponent::kNoMap)
+    {
+        const auto path = LevelFiles::NextUntitledPath();
+        std::string error;
+        if (!LevelFiles::CreateEmpty(path, error))
+        {
+            map->bakeStatus = error;
+            return false;
+        }
+        if (!map->loadLevel(path)) return false;
+    }
+
+    m_levelEdit = std::make_unique<LevelEditState>(*map);
+    map->setEditorGeometry(&m_levelEdit->geometry());
+    map->bakeStatus = "Editing geometry";
+    return true;
+}
+
+void UIManager::endMapEdit(MapComponent* map)
+{
+    if (!m_levelEdit || (map && &m_levelEdit->map() != map)) return;
+
+    MapComponent& editedMap = m_levelEdit->map();
+    if (m_levelEdit->session().history().isDirty()) editedMap.markLevelDirty();
+    const bool geometryChanged = m_levelEdit->changed();
+    editedMap.setEditorGeometry(nullptr);
+    m_levelEdit.reset();
+    editedMap.bakeStatus.clear();
+
+    if (geometryChanged) editedMap.rebuildFromDocument();
+}
+
+bool UIManager::isMapEditing(const MapComponent* map) const
+{
+    return m_levelEdit && &m_levelEdit->map() == map;
+}
+
+bool UIManager::isMapDirty(const MapComponent* map) const
+{
+    return map && (map->isLevelDirty() ||
+                   (isMapEditing(map) && m_levelEdit->session().history().isDirty()));
+}
+
+LevelEditSession* UIManager::mapEditSession(MapComponent* map) const
+{
+    return isMapEditing(map) ? &m_levelEdit->session() : nullptr;
+}
+
+bool UIManager::saveMapLevel(MapComponent* map)
+{
+    if (!map || !map->saveLevel()) return false;
+    if (isMapEditing(map)) m_levelEdit->session().history().markSaved();
+    return true;
+}
+
+bool UIManager::importMapAsset(MapComponent* map, const std::filesystem::path& source, bool overwrite)
+{
+    if (!map || isMapEditing(map)) return false;
+    std::filesystem::path levelPath;
+    std::string error;
+    if (!LevelFiles::Import(source, overwrite, levelPath, error))
+    {
+        map->bakeStatus = error;
+        return false;
+    }
+    return map->loadLevel(levelPath);
+}
+
+bool UIManager::reimportMapSource(MapComponent* map)
+{
+    if (!map) return false;
+    if (map->level.sourceMap.empty())
+    {
+        map->bakeStatus = "This level was not imported from a .map";
+        return false;
+    }
+    return importMapAsset(map, map->level.sourceMap, true);
 }
 
 void UIManager::update(float dt)
@@ -117,7 +214,7 @@ void UIManager::collectViews(WorldScene& scene, std::vector<ViewDesc>& out)
     auto* map = scene.getMap();
     
     // Каркас нужен панелям в режиме Wireframe и всем видам, пока идёт правка уровня
-    const bool editing = map && map->editSession();
+    const bool editing = map && isMapEditing(map);
     const bool wantsWireframe = editing || std::any_of(m_viewportPanels.begin(), m_viewportPanels.end(),
                                                        [](ViewportPanel* panel) { return panel->viewport().shadeMode == ShadeMode::Wireframe; });
     if (wantsWireframe) context.wireframeLines = m_levelWireframe.sync(map);
@@ -135,7 +232,7 @@ void UIManager::collectViews(WorldScene& scene, std::vector<ViewDesc>& out)
     
     if (auto* map = scene.getMap())
     {
-        if (auto* edit = map->editSession()) DrawLevelEditOverlay(*edit);
+        if (auto* edit = mapEditSession(map)) DrawLevelEditOverlay(*edit);
     }
 }
 
