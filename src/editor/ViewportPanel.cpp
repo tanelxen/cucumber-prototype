@@ -254,14 +254,14 @@ void ViewportPanel::draw()
         case ToolbarAction::Stop:
             m_isPlayViewport = false;
             Input::setGameInputState({});
-            SceneManager::Get().stopSimulation();
+            g_EditorManager->stopSimulation();
             break;
 
         case ToolbarAction::Play:
             if (auto* map = scene->getLevel()) m_manager->levelEditController().end(map);
 
             m_isPlayViewport = true;
-            SceneManager::Get().startSimulation();
+            g_EditorManager->startSimulation();
             break;
 
         case ToolbarAction::None:

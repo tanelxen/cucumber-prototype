@@ -6,6 +6,7 @@
 //
 
 #include "AssetsPanel.h"
+#include "EditorManager.h"
 
 #include "core/ProjectManager.h"
 #include "scene/SceneManager.h"
@@ -695,12 +696,12 @@ void AssetsPanel::renderGridItems()
                     if (found) changeDirectory(found);
                 }
                 else if (item.assetType == AssetType_Scene) {
-                    if (!SceneManager::Get().openFile(item.fullPath.string())) {
+                    if (!m_manager->openScene(item.fullPath.string())) {
                         std::cerr << "[AssetsPanel] Failed to open scene: " << item.fullPath << '\n';
                     }
                 }
                 else if (item.assetType == AssetType_Prefab) {
-                    if (!SceneManager::Get().enterPrefabEditMode(item.fullPath.string())) {
+                    if (!m_manager->enterPrefabEditMode(item.fullPath.string())) {
                         std::cerr << "[AssetsPanel] Cannot open prefab for editing: " << item.fullPath << '\n';
                     }
                 }

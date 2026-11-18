@@ -455,7 +455,7 @@ static void DrawPrefabInterfaceEditor(Entity* prefabRoot, const std::string& pre
         }
         if (ImGui::Button("Save Prefab"))
         {
-            SceneManager::Get().saveCurrent();
+            g_EditorManager->saveCurrentScene();
         }
         ImGui::SameLine();
         if (ImGui::Button("+ Expose Property"))

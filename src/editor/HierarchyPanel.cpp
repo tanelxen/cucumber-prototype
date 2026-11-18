@@ -260,7 +260,7 @@ void HierarchyPanel::DrawEntityNode(Entity* entity)
         if (!entity->prefabAssetPath.empty() && ImGui::MenuItem("Редактировать префаб"))
         {
             // Открываем префаб, сцена уровня автоматически скрывается в бэкграунд!
-            SceneManager::Get().enterPrefabEditMode(entity->prefabAssetPath);
+            g_EditorManager->enterPrefabEditMode(entity->prefabAssetPath);
         }
         
         if (ImGui::MenuItem("Сохранить как префаб"))

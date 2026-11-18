@@ -8,27 +8,15 @@
 #include "World.h"
 #include "core/Input.h"
 
-#include "editor/EditorManager.h"
-
 #include "Entity.h"
 
 #include "components/CollisionComponent.h"
 #include "components/CameraComponent.h"
-#include "components/AnimatorComponent.h"
-#include "components/LightComponent.h"
-#include "components/MeshComponent.h"
 #include "components/LevelComponent.h"
 #include "components/RigidbodyComponent.h"
 
-#include "level/LevelMesh.h"
-
 #include "physics/PhysicsCommon.h"
 #include "physics/PhysicsSystem.h"
-
-#include "core/ProjectManager.h"
-
-#include <iostream>
-#include <fstream>
 
 
 WorldScene::WorldScene()
@@ -44,8 +32,6 @@ void WorldScene::clear()
     {
         entity->destroy();
     }
-    
-    g_EditorManager->setEntity(nullptr); // HACK
 }
 
 void WorldScene::awake()

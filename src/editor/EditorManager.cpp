@@ -19,6 +19,7 @@
 #include "TextureBrowserPanel.h"
 
 #include "scene/SceneManager.h"
+#include "scene/SceneSerializer.h"
 #include "scene/World.h"
 #include "scene/Entity.h"
 #include "scripting/ScriptEngine.h"
@@ -47,11 +48,77 @@
 #include <memory>
 #include <filesystem>
 #include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <iostream>
+
+#include "../vendor/json.hpp"
+
+struct EditorPrefabEditState
+{
+    nlohmann::json sceneSnapshot;
+    std::string scenePath;
+    EditorCamera camera;
+};
 
 static void DrawScriptConsoleWindow();
 
 static ImTextureID LoadTextureFromFile(const char* filename);
 static ImTextureID s_projectIcon = 0;
+
+namespace
+{
+    bool ReadCameraVector(const nlohmann::json& value, glm::vec3& result)
+    {
+        if (!value.is_array() || value.size() != 3 ||
+            !value[0].is_number() || !value[1].is_number() || !value[2].is_number()) return false;
+
+        result = { value[0].get<float>(), value[1].get<float>(), value[2].get<float>() };
+        return std::isfinite(result.x) && std::isfinite(result.y) && std::isfinite(result.z);
+    }
+
+    nlohmann::json SaveCamera(const EditorCamera& camera)
+    {
+        return {
+            {"position", {camera.position.x, camera.position.y, camera.position.z}},
+            {"yaw", camera.yaw},
+            {"pitch", camera.pitch},
+            {"mode", static_cast<int>(camera.mode())},
+            {"ortho_center", {camera.orthoCenter.x, camera.orthoCenter.y, camera.orthoCenter.z}},
+            {"ortho_half_height", camera.orthoHalfHeight}
+        };
+    }
+
+    bool LoadCamera(const nlohmann::json& data, EditorCamera& camera)
+    {
+        if (!data.is_object() ||
+            !data.contains("position") || !data.contains("yaw") || !data.contains("pitch") ||
+            !data.contains("mode") || !data.contains("ortho_center") ||
+            !data.contains("ortho_half_height")) return false;
+
+        glm::vec3 position;
+        glm::vec3 orthoCenter;
+        const auto& mode = data["mode"];
+        const auto& halfHeight = data["ortho_half_height"];
+        const auto& yaw = data["yaw"];
+        const auto& pitch = data["pitch"];
+        if (!ReadCameraVector(data["position"], position) ||
+            !ReadCameraVector(data["ortho_center"], orthoCenter) ||
+            !mode.is_number_integer() || mode.get<int>() < 0 || mode.get<int>() > 3 ||
+            !halfHeight.is_number() || !std::isfinite(halfHeight.get<float>()) ||
+            halfHeight.get<float>() < 8.0f || halfHeight.get<float>() > 32768.0f ||
+            !yaw.is_number() || !std::isfinite(yaw.get<float>()) ||
+            !pitch.is_number() || !std::isfinite(pitch.get<float>())) return false;
+
+        camera.position = position;
+        camera.yaw = yaw.get<float>();
+        camera.pitch = pitch.get<float>();
+        camera.setMode(static_cast<EditorViewMode>(mode.get<int>()));
+        camera.orthoCenter = orthoCenter;
+        camera.orthoHalfHeight = halfHeight.get<float>();
+        return true;
+    }
+}
 
 EditorManager::EditorManager()
 {
@@ -108,6 +175,148 @@ EditorManager::~EditorManager()
 LevelEditController& EditorManager::levelEditController()
 {
     return *m_levelEditController;
+}
+
+void EditorManager::createNewScene(const std::string& name)
+{
+    m_levelEditController->end();
+    setEntity(nullptr);
+    SceneManager::Get().createNewScene(name);
+    resetEditorCamera();
+    m_prefabEdit.reset();
+}
+
+bool EditorManager::openScene(const std::string& filePath)
+{
+    auto scene = SceneManager::Get().loadSceneFile(filePath);
+    if (!scene) return false;
+
+    m_levelEditController->end();
+    setEntity(nullptr);
+    SceneManager::Get().replaceActiveScene(std::move(scene));
+    loadEditorCameraState(filePath);
+    m_prefabEdit.reset();
+    return true;
+}
+
+void EditorManager::saveCurrentScene()
+{
+    SceneManager::Get().saveCurrent();
+    if (const auto* scene = SceneManager::Get().getActiveScene())
+        saveEditorCameraState(scene->m_filePath);
+}
+
+void EditorManager::saveCurrentSceneAs(const std::string& filePath)
+{
+    if (!SceneManager::Get().getActiveScene()) return;
+    SceneManager::Get().saveCurrentAs(filePath);
+    saveEditorCameraState(filePath);
+}
+
+bool EditorManager::enterPrefabEditMode(const std::string& prefabPath)
+{
+    WorldScene* activeScene = SceneManager::Get().getActiveScene();
+    if (!activeScene || activeScene->isPrefabContext() || activeScene->isSimulationMode()) return false;
+
+    m_levelEditController->end();
+    auto editState = std::make_unique<EditorPrefabEditState>();
+    editState->scenePath = activeScene->m_filePath;
+    editState->camera = editorCamera();
+    if (!SceneSerializer::SaveSceneToMemory(activeScene, editState->sceneSnapshot)) return false;
+
+    auto prefabScene = SceneManager::Get().loadSceneFile(prefabPath);
+    if (!prefabScene) return false;
+
+    setEntity(nullptr);
+    SceneManager::Get().replaceActiveScene(std::move(prefabScene));
+    m_prefabEdit = std::move(editState);
+    loadEditorCameraState(prefabPath);
+    return true;
+}
+
+void EditorManager::exitPrefabEditMode()
+{
+    WorldScene* activeScene = SceneManager::Get().getActiveScene();
+    if (!m_prefabEdit || !activeScene || !activeScene->isPrefabContext()) return;
+
+    m_levelEditController->end();
+    auto restoredScene = std::make_unique<WorldScene>();
+    if (!SceneSerializer::LoadSceneFromMemory(restoredScene.get(), m_prefabEdit->sceneSnapshot)) return;
+    restoredScene->m_filePath = m_prefabEdit->scenePath;
+
+    setEntity(nullptr);
+    SceneManager::Get().replaceActiveScene(std::move(restoredScene));
+    editorCamera() = m_prefabEdit->camera;
+    m_prefabEdit.reset();
+}
+
+void EditorManager::startSimulation()
+{
+    m_levelEditController->end();
+    SceneManager::Get().startSimulation();
+}
+
+void EditorManager::stopSimulation()
+{
+    setEntity(nullptr);
+    SceneManager::Get().stopSimulation();
+}
+
+void EditorManager::saveEditorCameraState(const std::filesystem::path& scenePath)
+{
+    if (scenePath.empty() || !scenePath.has_extension()) return;
+
+    const std::filesystem::path statePath = scenePath.string() + ".editor.json";
+    std::ofstream file(statePath);
+    if (!file.is_open())
+    {
+        std::cerr << "[EditorManager] Cannot save editor camera state: " << statePath << '\n';
+        return;
+    }
+
+    file << nlohmann::json{{"camera", SaveCamera(editorCamera())}}.dump(2);
+    if (!file) std::cerr << "[EditorManager] Failed to write editor camera state: " << statePath << '\n';
+}
+
+void EditorManager::loadEditorCameraState(const std::filesystem::path& scenePath)
+{
+    editorCamera() = EditorCamera{};
+    if (scenePath.empty()) return;
+
+    const std::filesystem::path statePath = scenePath.string() + ".editor.json";
+    std::filesystem::path sourcePath = statePath;
+    bool legacy = false;
+    if (!std::filesystem::exists(sourcePath))
+    {
+        sourcePath = scenePath;
+        legacy = true;
+    }
+    if (!std::filesystem::exists(sourcePath)) return;
+
+    std::ifstream file(sourcePath);
+    if (!file.is_open())
+    {
+        std::cerr << "[EditorManager] Cannot read editor camera state: " << sourcePath << '\n';
+        return;
+    }
+
+    nlohmann::json data;
+    try
+    {
+        file >> data;
+    }
+    catch (const nlohmann::json::parse_error& error)
+    {
+        std::cerr << "[EditorManager] Invalid editor camera JSON in " << sourcePath << ": " << error.what() << '\n';
+        return;
+    }
+
+    const char* key = legacy ? "editor_camera" : "camera";
+    if (!data.is_object() || !data.contains(key) || !LoadCamera(data[key], editorCamera()))
+    {
+        if (legacy && !data.contains(key)) return;
+        std::cerr << "[EditorManager] Invalid editor camera data in " << sourcePath << '\n';
+    }
 }
 
 void EditorManager::update(float dt)
@@ -320,9 +529,6 @@ void EditorManager::showTextureBrowser()
     m_pTextureBrowserPanel->requestFocus();
 }
 
-#include "scene/SceneSerializer.h"
-#include "scene/SceneManager.h"
-
 void EditorManager::drawMenuBar()
 {
     if (ImGui::BeginMainMenuBar())
@@ -335,11 +541,11 @@ void EditorManager::drawMenuBar()
                 char const * filter[3] = { "*.json", "*.scene", "*.prefab" };
                 const auto scenesPath = ProjectManager::Get().scenesPath().string();
                 const char* path = tinyfd_openFileDialog("Open Scene or Prefab", scenesPath.c_str(), 3, filter, NULL, 0);
-                if (path != nullptr) SceneManager::Get().openFile(path);
+                if (path != nullptr) openScene(path);
             }
             
             if (ImGui::MenuItem("Save Current")) {
-                SceneManager::Get().saveCurrent();
+                saveCurrentScene();
             }
             
             if (ImGui::MenuItem("Save As..."))
@@ -350,7 +556,7 @@ void EditorManager::drawMenuBar()
                 
                 if (path != nullptr)
                 {
-                    SceneManager::Get().saveCurrentAs(path);
+                    saveCurrentSceneAs(path);
                 }
             }
             
@@ -364,7 +570,7 @@ void EditorManager::drawMenuBar()
             
             if (ImGui::MenuItem("New Scene"))
             {
-                SceneManager::Get().createNewScene();
+                createNewScene();
             }
             
             ImGui::Separator();
@@ -602,7 +808,7 @@ bool EditorManager::openProjectPath(const std::filesystem::path& path)
         return false;
     }
     
-    SceneManager::Get().createNewScene();
+    createNewScene();
     
     if (!ScriptEngine::get().init(projectManager.scriptsPath().string()))
     {
@@ -620,12 +826,12 @@ bool EditorManager::openProjectPath(const std::filesystem::path& path)
     
     if (projectManager.startScene().empty())
     {
-        SceneManager::Get().createNewScene();
+        createNewScene();
     }
     else
     {
         const auto scenePath = projectManager.resolveProjectPath(projectManager.startScene());
-        sceneOpened = SceneManager::Get().openFile(scenePath.string());
+        sceneOpened = openScene(scenePath.string());
     }
     
     if (!sceneOpened)

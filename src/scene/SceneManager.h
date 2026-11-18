@@ -22,14 +22,12 @@ public:
     
     WorldScene* getActiveScene() { return m_activeScene.get(); }
     
+    std::unique_ptr<WorldScene> loadSceneFile(const std::string& filePath);
+    void replaceActiveScene(std::unique_ptr<WorldScene> scene);
     void createNewScene(const std::string& name = "Untitled");
     bool openFile(const std::string& filePath);
     void saveCurrentAs(const std::string& filename);
     void saveCurrent();
-    
-    // Переключение режимов (вызывается из UI редактора)
-    bool enterPrefabEditMode(const std::string& prefabPath);
-    void exitPrefabEditMode();
     
     // Режим Симуляции (Play Mode)
     void startSimulation();
@@ -37,7 +35,6 @@ public:
     
 private:
     std::unique_ptr<WorldScene> m_activeScene = nullptr;
-    std::unique_ptr<WorldScene> m_savedLevelScene = nullptr; // Бэкап уровня при уходе в префаб
     
     SceneManager() = default;
 };

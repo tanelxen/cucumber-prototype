@@ -8,8 +8,6 @@
 #include "SceneManager.h"
 #include "World.h"
 #include "SceneSerializer.h"
-#include "editor/EditorManager.h"
-#include "editor/LevelEditController.h"
 #include "Entity.h"
 
 #include "../vendor/json.hpp"
@@ -26,26 +24,35 @@ SceneManager& SceneManager::Get()
 
 void SceneManager::createNewScene(const std::string& name)
 {
-    if (g_EditorManager) g_EditorManager->levelEditController().end();
-    m_activeScene = std::make_unique<WorldScene>();
+    auto scene = std::make_unique<WorldScene>();
+    replaceActiveScene(std::move(scene));
     m_activeScene->m_type = SceneType::Level;
     m_activeScene->m_filePath = name;
-    if (g_EditorManager) {
-        g_EditorManager->resetEditorCamera();
+}
+
+std::unique_ptr<WorldScene> SceneManager::loadSceneFile(const std::string& filePath)
+{
+    auto newScene = std::make_unique<WorldScene>();
+
+    if (SceneSerializer::LoadFile(newScene.get(), filePath))
+    {
+        return newScene;
     }
+    return nullptr;
+}
+
+void SceneManager::replaceActiveScene(std::unique_ptr<WorldScene> scene)
+{
+    s_levelSnapshot.clear();
+    m_activeScene = std::move(scene);
 }
 
 bool SceneManager::openFile(const std::string& filePath)
 {
-    auto newScene = std::make_unique<WorldScene>();
-    
-    if (SceneSerializer::LoadFile(newScene.get(), filePath))
-    {
-        if (g_EditorManager) g_EditorManager->levelEditController().end();
-        m_activeScene = std::move(newScene);
-        return true;
-    }
-    return false;
+    auto newScene = loadSceneFile(filePath);
+    if (!newScene) return false;
+    replaceActiveScene(std::move(newScene));
+    return true;
 }
 
 void SceneManager::saveCurrentAs(const std::string& filename)
@@ -97,64 +104,11 @@ void SceneManager::saveCurrent()
 }
 
 // =================================================================
-// РЕЖИМ РЕДАКТИРОВАНИЯ ПРЕФАБА
-// =================================================================
-bool SceneManager::enterPrefabEditMode(const std::string& prefabPath)
-{
-    if (!m_activeScene || m_activeScene->isPrefabContext() || m_activeScene->isSimulationMode()) return false;
-    if (g_EditorManager) g_EditorManager->levelEditController().end();
-    
-    std::cout << "[SceneManager] Сохранение сцены уровня в снапшот и переход в префаб..." << std::endl;
-    
-    // 1. Запоминаем ВСЮ сцену уровня в JSON в памяти
-    s_levelSnapshot.clear();
-    if (!SceneSerializer::SaveSceneToMemory(m_activeScene.get(), s_levelSnapshot)) {
-        s_levelSnapshot.clear();
-        return false;
-    }
-    
-    // 2. Загружаем префаб как изолированную сцену
-    auto prefabScene = std::make_unique<WorldScene>();
-    
-    if (SceneSerializer::LoadFile(prefabScene.get(), prefabPath))
-    {
-        m_savedLevelScene = std::move(m_activeScene);
-        m_savedLevelScene->clear();
-        
-        m_activeScene = std::move(prefabScene);
-        g_EditorManager->setEntity(nullptr);
-        return true;
-    }
-    
-    s_levelSnapshot.clear();
-    return false;
-}
-
-void SceneManager::exitPrefabEditMode()
-{
-    if (!m_activeScene || !m_activeScene->isPrefabContext() || s_levelSnapshot.empty()) return;
-    if (g_EditorManager) g_EditorManager->levelEditController().end();
-    
-    std::cout << "[SceneManager] Возврат на уровень и восстановление из снепшота" << std::endl;
-    
-    // 2. Магия: Мы разворачиваем уровень ИЗ СНАПШОТА памяти!
-    if (SceneSerializer::LoadSceneFromMemory(m_savedLevelScene.get(), s_levelSnapshot))
-    {
-        m_activeScene = std::move(m_savedLevelScene);
-    }
-    
-    s_levelSnapshot.clear();
-    g_EditorManager->setEntity(nullptr);
-}
-
-
-// =================================================================
 // РЕЖИМ СИМУЛЯЦИИ (PLAY MODE)
 // =================================================================
 void SceneManager::startSimulation()
 {
     if (!m_activeScene || m_activeScene->isSimulationMode()) return;
-    if (g_EditorManager) g_EditorManager->levelEditController().end();
     
     std::cout << "[SceneManager] Создание снапшота сцены и запуск симуляции..." << std::endl;
     
@@ -185,5 +139,4 @@ void SceneManager::stopSimulation()
     }
     
     s_levelSnapshot.clear();
-    g_EditorManager->setEntity(nullptr); // Сбрасываем выделение в инспекторе
 }

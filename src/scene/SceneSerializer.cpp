@@ -26,87 +26,13 @@
 
 #include "assets/ModelLoader.h"
 #include "core/ProjectManager.h"
-#include "editor/EditorCamera.h"
-#include "editor/EditorManager.h"
 
 #include "../vendor/json_fwd.hpp"
 #include <fstream>
 #include <iostream>
-#include <cmath>
 
 namespace
 {
-bool ReadVector3(const nlohmann::json& value, glm::vec3& result)
-{
-    if (!value.is_array() || value.size() != 3 ||
-        !value[0].is_number() || !value[1].is_number() || !value[2].is_number()) {
-        return false;
-    }
-
-    result = {
-        value[0].get<float>(),
-        value[1].get<float>(),
-        value[2].get<float>()
-    };
-    return std::isfinite(result.x) && std::isfinite(result.y) && std::isfinite(result.z);
-}
-
-void SaveEditorCamera(nlohmann::json& sceneJson)
-{
-    if (!g_EditorManager) return;
-
-    const EditorCamera& camera = g_EditorManager->editorCamera();
-    sceneJson["editor_camera"] = {
-        {"position", {camera.position.x, camera.position.y, camera.position.z}},
-        {"yaw", camera.yaw},
-        {"pitch", camera.pitch},
-        {"mode", static_cast<int>(camera.mode())},
-        {"ortho_center", {camera.orthoCenter.x, camera.orthoCenter.y, camera.orthoCenter.z}},
-        {"ortho_half_height", camera.orthoHalfHeight}
-    };
-}
-
-void LoadEditorCamera(const nlohmann::json& sceneJson)
-{
-    if (!g_EditorManager) return;
-
-    EditorCamera& camera = g_EditorManager->editorCamera();
-    camera = EditorCamera{};
-
-    if (!sceneJson.contains("editor_camera")) return;
-    const auto& data = sceneJson["editor_camera"];
-    if (!data.is_object() ||
-        !data.contains("position") || !data.contains("yaw") || !data.contains("pitch") ||
-        !data.contains("mode") || !data.contains("ortho_center") ||
-        !data.contains("ortho_half_height")) {
-        std::cerr << "[SceneSerializer] Invalid editor camera data; using default view.\n";
-        return;
-    }
-
-    glm::vec3 position;
-    glm::vec3 orthoCenter;
-    const auto& mode = data["mode"];
-    const auto& halfHeight = data["ortho_half_height"];
-    const auto& yaw = data["yaw"];
-    const auto& pitch = data["pitch"];
-    if (!ReadVector3(data["position"], position) ||
-        !ReadVector3(data["ortho_center"], orthoCenter) ||
-        !mode.is_number_integer() || mode.get<int>() < 0 || mode.get<int>() > 3 ||
-        !halfHeight.is_number() || !std::isfinite(halfHeight.get<float>()) ||
-        halfHeight.get<float>() < 8.0f || halfHeight.get<float>() > 32768.0f ||
-        !yaw.is_number() || !std::isfinite(yaw.get<float>()) ||
-        !pitch.is_number() || !std::isfinite(pitch.get<float>())) {
-        std::cerr << "[SceneSerializer] Invalid editor camera values; using default view.\n";
-        return;
-    }
-
-    camera.position = position;
-    camera.yaw = yaw.get<float>();
-    camera.pitch = pitch.get<float>();
-    camera.setMode(static_cast<EditorViewMode>(mode.get<int>()));
-    camera.orthoCenter = orthoCenter;
-    camera.orthoHalfHeight = halfHeight.get<float>();
-}
 }
 
 bool SceneSerializer::LoadFile(WorldScene* scene, const std::string& filename)
@@ -533,7 +459,6 @@ void SceneSerializer::DeserializeEntity(const nlohmann::json& entityJson, Entity
 bool SceneSerializer::SaveSceneToMemory(const WorldScene* scene, nlohmann::json& sceneJson)
 {
     sceneJson = nlohmann::json::object();
-    SaveEditorCamera(sceneJson);
 
     auto entitiesArray = nlohmann::json::array();
     
@@ -630,7 +555,6 @@ bool SceneSerializer::LoadSceneFromMemory(WorldScene* scene, const nlohmann::jso
 {
     scene->clear();
     scene->m_type = SceneType::Level;
-    LoadEditorCamera(sceneJson);
     
     std::unordered_map<UID, Entity*> entityMap;
     // Мапа для последующего восстановления связей parent-child обычных сущностей

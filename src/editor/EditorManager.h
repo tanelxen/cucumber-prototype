@@ -33,6 +33,7 @@ class Entity;
 struct LevelComponent;
 class LevelEditSession;
 class LevelEditController;
+struct EditorPrefabEditState;
 
 class EditorManager : public IViewProvider
 {
@@ -46,6 +47,14 @@ public:
     void setMaterial(Material* material);
     void drawEntityCreationMenu(WorldScene& scene, const glm::vec3& position);
     LevelEditController& levelEditController();
+    void createNewScene(const std::string& name = "Untitled");
+    bool openScene(const std::string& filePath);
+    void saveCurrentScene();
+    void saveCurrentSceneAs(const std::string& filePath);
+    bool enterPrefabEditMode(const std::string& prefabPath);
+    void exitPrefabEditMode();
+    void startSimulation();
+    void stopSimulation();
     
     void showTextureBrowser();
     
@@ -84,6 +93,10 @@ private:
     
     LevelWireframe m_levelWireframe;
     std::unique_ptr<LevelEditController> m_levelEditController;
+    std::unique_ptr<EditorPrefabEditState> m_prefabEdit;
+
+    void saveEditorCameraState(const std::filesystem::path& scenePath);
+    void loadEditorCameraState(const std::filesystem::path& scenePath);
 };
 
 inline EditorManager* g_EditorManager;
