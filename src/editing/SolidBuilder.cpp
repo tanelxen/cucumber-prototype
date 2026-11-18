@@ -5,7 +5,7 @@
 
 #include "SolidBuilder.h"
 
-#include "geometry/Epsilon.h"
+#include "level/Epsilon.h"
 
 #include <algorithm>
 #include <cmath>

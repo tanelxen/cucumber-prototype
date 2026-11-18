@@ -6,8 +6,8 @@
 #include "MapImporter.h"
 
 #include "MapAsset.h"
-#include "geometry/Brush.h"
-#include "geometry/Epsilon.h"
+#include "level/Brush.h"
+#include "level/Epsilon.h"
 #include "editor/TextureLibrary.h"
 
 namespace

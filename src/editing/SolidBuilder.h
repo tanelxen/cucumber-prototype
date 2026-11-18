@@ -9,7 +9,7 @@
 #pragma once
 
 #include "level/LevelDocument.h"
-#include "geometry/Brush.h"
+#include "level/Brush.h"
 
 #include <string>
 #include <vector>

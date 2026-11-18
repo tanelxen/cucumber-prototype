@@ -5,8 +5,8 @@
 
 #include "LevelDocument.h"
 
-#include "geometry/Epsilon.h"
-#include "geometry/Polygon.h"
+#include "level/Epsilon.h"
+#include "level/Polygon.h"
 
 #include <algorithm>
 #include <cstdio>

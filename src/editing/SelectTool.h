@@ -25,7 +25,7 @@
 
 #include "LevelPicking.h"
 #include "LevelTool.h"
-#include "geometry/Plane.h"
+#include "level/Plane.h"
 
 class SelectTool : public LevelTool
 {

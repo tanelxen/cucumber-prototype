@@ -148,16 +148,14 @@ set(SRC_GameUI
     src/ui/GameUI_AS.h
 )
 
-set(SRC_GEOMETRY
-    src/geometry/Epsilon.h
-    src/geometry/Plane.h
-    src/geometry/Polygon.cpp
-    src/geometry/Polygon.h
-    src/geometry/Brush.cpp
-    src/geometry/Brush.h
-)
-
 set(SRC_LEVEL
+    src/level/Epsilon.h
+    src/level/Plane.h
+    src/level/Polygon.cpp
+    src/level/Polygon.h
+    src/level/Brush.cpp
+    src/level/Brush.h
+    
     src/level/MapMesh.cpp
     src/level/MapMesh.h
 
@@ -320,7 +318,6 @@ add_executable( ${PROJECT_NAME}
     ${SRC_COMPONENTS}
     ${SRC_RENDERER}
     ${SRC_GameUI}
-    ${SRC_GEOMETRY}
     ${SRC_LEVEL}
     ${SRC_LIGHTMAP}
     ${SRC_SCRIPTING}
@@ -335,7 +332,6 @@ source_group("Assets" FILES ${SRC_ASSETS})
 source_group("Scene" FILES ${SRC_SCENE})
 source_group("Components" FILES ${SRC_COMPONENTS})
 source_group("Renderer" FILES ${SRC_RENDERER})
-source_group("Geometry" FILES ${SRC_GEOMETRY})
 source_group("Level" FILES ${SRC_LEVEL})
 source_group("Lightmap" FILES ${SRC_LIGHTMAP})
 source_group("Scripting" FILES ${SRC_SCRIPTING})
