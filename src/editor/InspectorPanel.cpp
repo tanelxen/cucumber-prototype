@@ -20,7 +20,7 @@
 #include "components/AudioComponent.h"
 #include "components/LightComponent.h"
 #include "components/MeshComponent.h"
-#include "components/LevelComponent.h"
+#include "level/Level.h"
 #include "LevelEditController.h"
 
 #include "scripting/ScriptRuntime.h"
@@ -42,6 +42,7 @@ InspectorPanel::InspectorPanel() : EditorPanel(ICON_MDI_INFORMATION " Properties
 void InspectorPanel::setEntity(Entity *entity)
 {
     m_entity = entity;
+    m_levelSelected = false;
 }
 
 void InspectorPanel::draw()
@@ -71,6 +72,13 @@ void InspectorPanel::draw()
     
     if (!m_entity)
     {
+        if (m_levelSelected && activeScene)
+        {
+            if (Level* level = activeScene->getLevel())
+            {
+                DrawLevelInspector(level);
+            }
+        }
         ImGui::End();
         return;
     }
@@ -213,7 +221,6 @@ void InspectorPanel::DrawNormalEntityComponents(Entity* entity)
         if (ImGui::MenuItem("Camera"))          { m_entity->addComponent<CameraComponent>(); }
         if (ImGui::MenuItem("Movement"))        { m_entity->addComponent<MovementComponent>(); }
         if (ImGui::MenuItem("Collision"))       { m_entity->addComponent<CollisionComponent>(); }
-        if (ImGui::MenuItem("Level"))           { m_entity->addComponent<LevelComponent>(); }
         
         if (ImGui::BeginMenu("Scripts"))
         {
@@ -250,13 +257,7 @@ void InspectorPanel::ProcessAssetInInspector(AssetDragPayload* data)
         auto meshComponent = m_entity->addComponent<MeshComponent>();
         meshComponent->loadModel(data->path);
     }
-    if (data->type == AssetType_Map)
-    {
-        auto levelComponent = m_entity->addComponent<LevelComponent>();
-        if (g_EditorManager && !g_EditorManager->levelEditController().isEditing(levelComponent))
-            g_EditorManager->levelEditController().importAsset(levelComponent, data->path, true);
-    }
-    else if (data->type == AssetType_Audio)
+    if (data->type == AssetType_Audio)
     {
         
     }

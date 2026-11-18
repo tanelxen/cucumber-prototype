@@ -25,7 +25,7 @@
 #include "components/AudioComponent.h"
 #include "components/LightComponent.h"
 #include "components/MeshComponent.h"
-#include "components/LevelComponent.h"
+#include "level/Level.h"
 
 #include "renderer/Mesh.h"
 
@@ -339,14 +339,14 @@ static void DrawMeshComponent(MeshComponent* comp)
     }
 }
 
-static void DrawLevelComponent(LevelComponent* comp)
+void DrawLevelInspector(Level* comp)
 {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Source");
     ImGui::SameLine();
     
     char pathBuffer[256];
-    std::snprintf(pathBuffer, sizeof(pathBuffer), "%s", comp->path.c_str());
+    std::snprintf(pathBuffer, sizeof(pathBuffer), "%s", comp->document.sourceMap.c_str());
     ImGui::InputText("##Path", pathBuffer, sizeof(pathBuffer), ImGuiInputTextFlags_ReadOnly);
     
     ImGui::PushStyleColor(ImGuiCol_DragDropTarget, IM_COL32(0, 0, 0, 0));
@@ -366,7 +366,7 @@ static void DrawLevelComponent(LevelComponent* comp)
             if (payload->IsDelivery() && isModel && g_EditorManager &&
                 !g_EditorManager->levelEditController().isEditing(comp))
             {
-                g_EditorManager->levelEditController().importAsset(comp, info->path, true);
+                g_EditorManager->levelEditController().importAsset(comp, info->path);
             }
         }
         ImGui::EndDragDropTarget();
@@ -391,6 +391,13 @@ static void DrawLevelComponent(LevelComponent* comp)
     
     ImGui::SameLine();
 
+    if (g_EditorManager && g_EditorManager->levelEditController().isDirty(comp))
+    {
+        if (ImGui::Button("Save scene")) g_EditorManager->levelEditController().save(comp);
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(1, 0.7f, 0.2f, 1), "Unsaved changes");
+    }
+
     if (comp->isBaking())
     {
         ImGui::ProgressBar(comp->bakeProgress());
@@ -409,7 +416,8 @@ static void DrawLevelComponent(LevelComponent* comp)
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Lightmap density");
     ImGui::SameLine();
-    ImGui::DragFloat("##lightmap_density", &comp->lightmapTexelsPerUnit, 0.01f, 0.01f, 16.0f, "%.4f");
+    if (ImGui::DragFloat("##lightmap_density", &comp->lightmapTexelsPerUnit, 0.01f, 0.01f, 16.0f, "%.4f"))
+        comp->markDirty();
     ImGui::TextDisabled("Rebuild UVs after changing this value.");
     
     if (ImGui::Button("Rebuild Lightmap UVs"))
@@ -699,11 +707,6 @@ void RegisterComponentsUI() {
     inspector.Register<MeshComponent>("Mesh", [](Component* c, InspectorPanel* p) {
         auto* comp = static_cast<MeshComponent*>(c);
         DrawMeshComponent(comp);
-    });
-    
-    inspector.Register<LevelComponent>("Level", [](Component* c, InspectorPanel* p) {
-        auto* comp = static_cast<LevelComponent*>(c);
-        DrawLevelComponent(comp);
     });
     
     inspector.Register<AnimatorComponent>("Animator", [](Component* c, InspectorPanel* p) {

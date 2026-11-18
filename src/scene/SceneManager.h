@@ -26,8 +26,8 @@ public:
     void replaceActiveScene(std::unique_ptr<WorldScene> scene);
     void createNewScene(const std::string& name = "Untitled");
     bool openFile(const std::string& filePath);
-    void saveCurrentAs(const std::string& filename);
-    void saveCurrent();
+    bool saveCurrentAs(const std::string& filename);
+    bool saveCurrent();
     
     // Режим Симуляции (Play Mode)
     void startSimulation();

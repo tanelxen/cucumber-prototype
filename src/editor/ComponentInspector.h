@@ -14,6 +14,7 @@
 
 class Component;
 class InspectorPanel;
+class Level;
 
 class ComponentInspector
 {
@@ -49,3 +50,4 @@ private:
 };
 
 void RegisterComponentsUI();
+void DrawLevelInspector(Level* level);

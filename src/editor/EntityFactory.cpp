@@ -7,7 +7,6 @@
 
 #include "scene/Entity.h"
 #include "components/LightComponent.h"
-#include "components/LevelComponent.h"
 #include "components/MeshComponent.h"
 #include "assets/ModelLoader.h"
 #include "scene/SceneSerializer.h"
@@ -56,13 +55,6 @@ namespace EntityFactory
     {
         Entity* entity = Spawn(scene, DefaultName(scene), position);
         entity->addComponent<LightComponent>();
-        return entity;
-    }
-
-    Entity* CreateWorldStatic(WorldScene& scene, const glm::vec3& position)
-    {
-        Entity* entity = Spawn(scene, "Worldspawn", position);
-        entity->addComponent<LevelComponent>();
         return entity;
     }
 

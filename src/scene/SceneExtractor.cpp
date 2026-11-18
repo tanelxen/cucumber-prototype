@@ -11,7 +11,7 @@
 #include "components/MeshComponent.h"
 #include "components/AnimatorComponent.h"
 #include "components/LightComponent.h"
-#include "components/LevelComponent.h"
+#include "level/Level.h"
 
 #include "renderer/Mesh.h"
 #include "renderer/RenderScene.h"
@@ -54,7 +54,7 @@ void ExtractRenderScene(WorldScene& world, RenderScene& out)
 
     // --- Статика: карта. Перестраиваем только при смене ревизии (загрузка / reload) ---
     const ILevelMesh* geometry = nullptr;
-    if (auto* levelComponent = world.getLevel()) geometry = levelComponent->renderGeometry();
+    if (auto* level = world.getLevel()) geometry = level->renderGeometry();
     
     const uint64_t staticKey = geometry ? geometry->getRevision() : 0;
     if (staticKey != out.staticKey())

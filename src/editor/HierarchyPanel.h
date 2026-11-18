@@ -20,7 +20,8 @@ class HierarchyPanel : public EditorPanel
 public:
     HierarchyPanel();
     void draw() override;
-    void setEntity(Entity* entity) { m_selectedEntity = entity; }
+    void setEntity(Entity* entity) { m_selectedEntity = entity; m_levelSelected = false; }
+    void setLevelSelected(bool selected) { m_levelSelected = selected; }
     
 private:
     void DrawEntityNode(Entity* entity);
@@ -28,6 +29,7 @@ private:
     bool IsChildOf(Entity* potentialChild, Entity* potentialParent) const;
 
     Entity* m_selectedEntity = nullptr;
+    bool m_levelSelected = false;
     WorldScene* m_scene = nullptr;
     std::vector<Entity*> m_rootEntities;
     std::vector<std::pair<Entity*, Entity*>> m_pendingReparents;

@@ -9,10 +9,12 @@
 #include "World.h"
 #include "SceneSerializer.h"
 #include "Entity.h"
+#include "level/Level.h"
 
 #include "../vendor/json.hpp"
 
 #include <iostream>
+#include <filesystem>
 
 static nlohmann::json s_levelSnapshot;
 
@@ -27,7 +29,7 @@ void SceneManager::createNewScene(const std::string& name)
     auto scene = std::make_unique<WorldScene>();
     replaceActiveScene(std::move(scene));
     m_activeScene->m_type = SceneType::Level;
-    m_activeScene->m_filePath = name;
+    m_activeScene->m_name = name;
 }
 
 std::unique_ptr<WorldScene> SceneManager::loadSceneFile(const std::string& filePath)
@@ -55,9 +57,9 @@ bool SceneManager::openFile(const std::string& filePath)
     return true;
 }
 
-void SceneManager::saveCurrentAs(const std::string& filename)
+bool SceneManager::saveCurrentAs(const std::string& filename)
 {
-    if (!m_activeScene) return;
+    if (!m_activeScene) return false;
     
     if (m_activeScene->isPrefabContext())
     {
@@ -70,18 +72,72 @@ void SceneManager::saveCurrentAs(const std::string& filename)
         
         if (rootEntity)
         {
-            SceneSerializer::SavePrefabSource(m_activeScene.get(), rootEntity, filename);
+            return SceneSerializer::SavePrefabSource(m_activeScene.get(), rootEntity, filename);
+        }
+        return false;
+    }
+    std::filesystem::path packagePath(filename);
+    if (packagePath.extension() != ".scene") packagePath += ".scene";
+
+    const std::filesystem::path sourcePackage(m_activeScene->m_filePath);
+    if (!sourcePackage.empty() && std::filesystem::is_directory(sourcePackage))
+    {
+        const auto sourceAbsolute = std::filesystem::absolute(sourcePackage).lexically_normal();
+        const auto targetAbsolute = std::filesystem::absolute(packagePath).lexically_normal();
+        if (sourceAbsolute != targetAbsolute)
+        {
+            std::error_code error;
+            std::filesystem::create_directories(packagePath, error);
+            if (error)
+            {
+                std::cerr << "[SceneManager] Cannot create scene package " << packagePath
+                          << ": " << error.message() << '\n';
+                return false;
+            }
+
+            for (const char* assetName : { "lightmap.bin", "navmesh.bin" })
+            {
+                const auto sourceAsset = sourcePackage / assetName;
+                const auto targetAsset = packagePath / assetName;
+                if (std::filesystem::exists(sourceAsset))
+                {
+                    std::filesystem::copy_file(sourceAsset, targetAsset,
+                                               std::filesystem::copy_options::overwrite_existing, error);
+                    if (error)
+                    {
+                        std::cerr << "[SceneManager] Cannot copy " << sourceAsset << " to "
+                                  << targetAsset << ": " << error.message() << '\n';
+                        return false;
+                    }
+                }
+                else
+                {
+                    std::filesystem::remove(targetAsset, error);
+                    if (error)
+                    {
+                        std::cerr << "[SceneManager] Cannot remove stale package asset "
+                                  << targetAsset << ": " << error.message() << '\n';
+                        return false;
+                    }
+                }
+            }
         }
     }
-    else
+
+    if (!SceneSerializer::SaveScene(m_activeScene.get(), packagePath.string())) return false;
+    m_activeScene->m_filePath = packagePath.string();
+    m_activeScene->m_name = packagePath.stem().string();
+    if (auto* level = m_activeScene->getLevel())
     {
-        SceneSerializer::SaveScene(m_activeScene.get(), filename);
+        level->refreshLightmapCache();
+        level->markSaved();
     }
+    return true;
 }
 
-void SceneManager::saveCurrent()
+bool SceneManager::saveCurrent()
 {
-    if (!m_activeScene || m_activeScene->m_filePath.empty()) return;
+    if (!m_activeScene || m_activeScene->m_filePath.empty()) return false;
     
     if (m_activeScene->isPrefabContext())
     {
@@ -94,13 +150,13 @@ void SceneManager::saveCurrent()
         
         if (rootEntity)
         {
-            SceneSerializer::SavePrefabSource(m_activeScene.get(), rootEntity, m_activeScene->m_filePath);
+            return SceneSerializer::SavePrefabSource(m_activeScene.get(), rootEntity, m_activeScene->m_filePath);
         }
+        return false;
     }
-    else
-    {
-        SceneSerializer::SaveScene(m_activeScene.get(), m_activeScene->m_filePath);
-    }
+    const bool saved = SceneSerializer::SaveScene(m_activeScene.get(), m_activeScene->m_filePath);
+    if (saved && m_activeScene->getLevel()) m_activeScene->getLevel()->markSaved();
+    return saved;
 }
 
 // =================================================================
@@ -134,6 +190,7 @@ void SceneManager::stopSimulation()
     if (SceneSerializer::LoadSceneFromMemory(restoredScene.get(), s_levelSnapshot))
     {
         restoredScene->m_filePath = sceneFilePath;
+        if (auto* level = restoredScene->getLevel()) level->refreshLightmapCache();
         m_activeScene = std::move(restoredScene);
         m_activeScene->stopSimulation(); // Возвращаем режим редактора
     }

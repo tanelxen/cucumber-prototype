@@ -306,6 +306,12 @@ void AssetsPanel::processDirectory(const std::filesystem::path& absolutePath, st
         // Если файл/папка прошли проверки, добавляем их в структуру
         if (entry.is_directory())
         {
+            if (path.extension() == ".scene")
+            {
+                info->files.push_back(std::filesystem::relative(path, m_rootPath));
+                continue;
+            }
+
             auto subDir = std::make_shared<DirectoryInfo>();
             subDir->filePath = std::filesystem::relative(path, m_rootPath);
             subDir->parent = info;
@@ -389,7 +395,12 @@ void AssetsPanel::searchRecursive(const std::string& query, const std::shared_pt
         std::transform(nameLower.begin(), nameLower.end(), nameLower.begin(), ::tolower);
         
         if (nameLower.find(qLower) != std::string::npos) {
-            results.push_back({ BrowserItem::Type::File, m_rootPath / file, name });
+            results.push_back({
+                BrowserItem::Type::File,
+                m_rootPath / file,
+                name,
+                getAssetTypeFromExtension(file.extension().string())
+            });
         }
     }
 }

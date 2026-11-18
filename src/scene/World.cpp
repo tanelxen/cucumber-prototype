@@ -12,7 +12,7 @@
 
 #include "components/CollisionComponent.h"
 #include "components/CameraComponent.h"
-#include "components/LevelComponent.h"
+#include "level/Level.h"
 #include "components/RigidbodyComponent.h"
 
 #include "physics/PhysicsCommon.h"
@@ -21,17 +21,19 @@
 
 WorldScene::WorldScene()
 {
-    
+    ensureLevel();
 }
 
 WorldScene::~WorldScene() = default;
 
 void WorldScene::clear()
 {
+    m_level.reset();
     for (auto& entity : m_entities)
     {
         entity->destroy();
     }
+    if (m_type == SceneType::Level) ensureLevel();
 }
 
 void WorldScene::awake()
@@ -154,10 +156,6 @@ void WorldScene::registerComponent(Component *component)
     
     m_allComponents.push_back(component);
     
-    if (auto* map = dynamic_cast<LevelComponent*>(component))
-    {
-        m_level = map;
-    }
 }
 
 void WorldScene::unregisterComponent(Component *component)
@@ -179,16 +177,12 @@ void WorldScene::unregisterComponent(Component *component)
     if (auto* camera = dynamic_cast<CameraComponent*>(component)) {
         m_cameras.remove(camera);
     }
-    
-//    if (auto* bsp = dynamic_cast<Q3BspComponent*>(component))
-//    {
-//        m_bsp = nullptr;
-//    }
-    
-    if (auto* map = dynamic_cast<LevelComponent*>(component))
-    {
-        m_level = nullptr;
-    }
+}
+
+Level& WorldScene::ensureLevel()
+{
+    if (!m_level) m_level = std::make_unique<Level>(*this);
+    return *m_level;
 }
 
 void WorldScene::cleanupDeadComponents()

@@ -6,7 +6,6 @@
 #include "LevelPhysicsBody.h"
 
 #include "PhysicsSystem.h"
-#include "components/Component.h"
 
 #include "level/LevelCooker.h"
 #include "level/LevelDocument.h"
@@ -28,7 +27,7 @@ void LevelPhysicsBody::destroy()
     m_bodyID = JPH::BodyID();
 }
 
-bool LevelPhysicsBody::rebuild(const LevelDocument& level, Entity* owner, Component* component)
+bool LevelPhysicsBody::rebuild(const LevelDocument& level)
 {
     destroy();
 
@@ -75,8 +74,7 @@ bool LevelPhysicsBody::rebuild(const LevelDocument& level, Entity* owner, Compon
     JPH::Body* body = bodyInterface.CreateBody(settings);
     m_bodyID = body->GetID();
 
-    m_userData.entity = owner;
-    m_userData.component = component;
+    m_userData = {};
     bodyInterface.SetUserData(m_bodyID, reinterpret_cast<JPH::uint64>(&m_userData));
     bodyInterface.AddBody(m_bodyID, JPH::EActivation::DontActivate);
 

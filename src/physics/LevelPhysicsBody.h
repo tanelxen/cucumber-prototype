@@ -13,9 +13,6 @@
 
 #include "level/LevelDocument.h"
 
-class Entity;
-class Component;
-
 class LevelPhysicsBody
 {
 public:
@@ -26,9 +23,8 @@ public:
     LevelPhysicsBody(const LevelPhysicsBody&) = delete;
     LevelPhysicsBody& operator=(const LevelPhysicsBody&) = delete;
 
-    // Пересоздаёт тело по документу. Пустой уровень: тела нет, результат true.
-    // owner и component попадают в PhysicsUserData (для попаданий лучей и контактов).
-    bool rebuild(const LevelDocument& level, Entity* owner, Component* component);
+    // Пересоздаёт статическое тело по документу. Пустой уровень: тела нет, результат true.
+    bool rebuild(const LevelDocument& level);
 
     void destroy();
 

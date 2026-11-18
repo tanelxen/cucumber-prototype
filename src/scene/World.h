@@ -23,7 +23,7 @@ class Entity;
 class Component;
 class CollisionComponent;
 class CameraComponent;
-class LevelComponent;
+class Level;
 
 enum class SceneType
 {
@@ -66,7 +66,8 @@ public:
     
 public:
     SceneType m_type = SceneType::Level; // По умолчанию сцена — это уровень
-    std::string m_filePath = "";         // Путь к файлу на диске
+    std::string m_filePath = "";         // Путь к каталогу пакета сцены или файлу префаба
+    std::string m_name = "Untitled";
     
     bool isPrefabContext() const { return m_type == SceneType::Prefab; }
     
@@ -80,7 +81,8 @@ public:
     std::vector<CameraComponent*> getCameraComponents() { return m_cameras.all(); }
     bool hasActiveSceneCamera() const { return m_isSimulationMode && m_cameras.hasActive(); }
     
-    LevelComponent* getLevel() const { return m_level; }
+    Level* getLevel() const { return m_level.get(); }
+    Level& ensureLevel();
     
 private:
     std::vector<Component*> m_globalUpdatables;
@@ -97,7 +99,7 @@ private:
     
     bool m_isSimulationMode = false;
     
-    LevelComponent* m_level = nullptr;
+    std::unique_ptr<Level> m_level;
     
     CameraManager m_cameras;
 };

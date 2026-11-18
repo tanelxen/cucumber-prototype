@@ -2,10 +2,9 @@
 //  EntityFactory.h
 //  Cucumber
 //
-//  Создание сущностей в сцене. Раньше этот код был скопирован пять раз: три раза в
-//  UIManager::drawEntityCreationMenu и по разу в CreateMeshEntity / InstantiatePrefabAt панели вьюпорта.
+// Создание сущностей в сцене. Раньше этот код был скопирован в меню редактора и панели вьюпорта.
 //
-//  Фабрика сцену не выделяет: выбор созданной сущности в UI (UIManager::setEntity) остаётся за вызывающим.
+// Фабрика сцену не выделяет: выбор созданной сущности остаётся за вызывающим.
 //  Все функции возвращают nullptr, если создать сущность не удалось.
 //
 
@@ -24,7 +23,6 @@ namespace EntityFactory
 
     Entity* CreateEmpty(WorldScene& scene, const glm::vec3& position);
     Entity* CreateLight(WorldScene& scene, const glm::vec3& position);
-    Entity* CreateWorldStatic(WorldScene& scene, const glm::vec3& position);
 
     // gridStep <= 0: позицию не привязывать к сетке
     Entity* CreateFromMesh(WorldScene& scene, const std::filesystem::path& assetPath,

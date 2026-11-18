@@ -81,8 +81,6 @@ set(SRC_COMPONENTS
     src/components/MovementComponent.h
     src/components/CollisionComponent.cpp
     src/components/CollisionComponent.h
-    src/components/LevelComponent.cpp
-    src/components/LevelComponent.h
     src/components/RigidbodyComponent.cpp
     src/components/RigidbodyComponent.h
     src/components/LightComponent.cpp
@@ -172,6 +170,8 @@ set(SRC_LEVEL
     src/level/LevelDocument.h
     src/level/LevelDocumentIO.cpp
     src/level/LevelDocumentIO.h
+    src/level/Level.cpp
+    src/level/Level.h
 )
 
 set(SRC_EDITING

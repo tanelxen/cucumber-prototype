@@ -19,6 +19,7 @@ public:
     static ProjectManager& Get();
 
     bool openProject(const std::filesystem::path& path, std::string& error);
+    // Creates the project files; the editor opens it separately after creation.
     bool createProject(const std::filesystem::path& parentPath, const std::string& name, std::string& error);
 
     bool hasOpenProject() const { return !m_projectPath.empty(); }

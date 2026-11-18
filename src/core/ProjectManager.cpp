@@ -7,6 +7,7 @@
 
 #include "ProjectManager.h"
 #include "assets/TextureManager.h"
+#include "level/LevelDocumentIO.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -138,10 +139,20 @@ bool ProjectManager::loadProjectFile(const std::filesystem::path& projectPath, s
     }
 
     std::string startScene = data.value("start_scene", "");
-    if (!startScene.empty() && !std::filesystem::exists(projectPath / startScene))
+    if (!startScene.empty())
     {
-        error = "Стартовая сцена не найдена: " + (projectPath / startScene).string();
-        return false;
+        const auto startScenePath = projectPath / startScene;
+        std::error_code sceneError;
+        if (!std::filesystem::is_directory(startScenePath, sceneError))
+        {
+            error = "Стартовая сцена должна быть каталогом пакета .scene: " + startScenePath.string();
+            return false;
+        }
+        if (!std::filesystem::exists(startScenePath / "manifest.json", sceneError))
+        {
+            error = "В пакете стартовой сцены отсутствует manifest.json: " + startScenePath.string();
+            return false;
+        }
     }
 
     m_projectPath = projectPath;
@@ -201,12 +212,49 @@ bool ProjectManager::createProject(const std::filesystem::path& parentPath, cons
         return false;
     }
 
-    const std::string startScene = "assets/scenes/main.json";
+    const std::string startScene = "assets/scenes/main.scene";
+    const auto scenePackagePath = projectPath / startScene;
+    std::filesystem::create_directories(scenePackagePath, filesystemError);
+    if (filesystemError)
     {
-        std::ofstream scene(projectPath / startScene);
-        if (!scene || !(scene << R"({"type":"scene","entities":[]})"))
+        error = "Не удалось создать пакет стартовой сцены: " + filesystemError.message();
+        return false;
+    }
+
+    {
+        const nlohmann::json sceneData = {
+            { "type", "scene" },
+            { "entities", nlohmann::json::array() }
+        };
+        std::ofstream scene(scenePackagePath / "entities.json");
+        if (!scene || !(scene << sceneData.dump(4)))
         {
             error = "Не удалось создать стартовую сцену.";
+            return false;
+        }
+    }
+    {
+        std::string levelError;
+        if (!LevelDocumentIO::Save(scenePackagePath / "level.json", LevelDocument{}, levelError))
+        {
+            error = "Не удалось создать пустой уровень: " + levelError;
+            return false;
+        }
+    }
+    {
+        const nlohmann::json manifest = {
+            { "format", "cucumber.scene" },
+            { "version", 1 },
+            { "entities", "entities.json" },
+            { "level", "level.json" },
+            { "lightmap", nullptr },
+            { "navmesh", nullptr },
+            { "editor", "editor.json" }
+        };
+        std::ofstream file(scenePackagePath / "manifest.json");
+        if (!file || !(file << manifest.dump(2)))
+        {
+            error = "Не удалось создать manifest стартовой сцены.";
             return false;
         }
     }
@@ -224,7 +272,6 @@ bool ProjectManager::createProject(const std::filesystem::path& parentPath, cons
         }
     }
 
-    if (!openProject(projectPath, error)) return false;
     return true;
 }
 

@@ -35,6 +35,7 @@ void HierarchyPanel::draw()
     {
         m_scene = activeScene;
         m_selectedEntity = nullptr;
+        m_levelSelected = false;
         g_EditorManager->setEntity(nullptr);
     }
     
@@ -83,7 +84,7 @@ void HierarchyPanel::draw()
     ImGui::Separator();
 
     const std::string documentName = activeScene->m_filePath.empty()
-        ? "Untitled"
+        ? activeScene->m_name
         : std::filesystem::path(activeScene->m_filePath).stem().string();
     const bool isPrefab = activeScene->isPrefabContext();
     ImGui::PushStyleColor(ImGuiCol_Text, isPrefab
@@ -95,7 +96,15 @@ void HierarchyPanel::draw()
                 documentName.empty() ? "Untitled" : documentName.c_str());
     ImGui::PopStyleColor();
     ImGui::Separator();
-    
+
+    if (!isPrefab)
+    {
+        if (ImGui::Selectable("  " ICON_MDI_LAYERS_TRIPLE_OUTLINE " Level", m_levelSelected))
+        {
+            g_EditorManager->setLevelSelected(true);
+        }
+    }
+
     m_liveEntities.clear();
     for (const auto& entity : activeScene->m_entities)
     {
@@ -107,6 +116,7 @@ void HierarchyPanel::draw()
     if (m_selectedEntity && m_liveEntities.contains(m_selectedEntity) && m_selectedEntity->isPendingKill())
     {
         m_selectedEntity = nullptr;
+        m_levelSelected = false;
         g_EditorManager->setEntity(nullptr);
     }
     else if (m_selectedEntity && !m_liveEntities.contains(m_selectedEntity))
@@ -128,11 +138,21 @@ void HierarchyPanel::draw()
     m_visitedEntities.clear();
     m_pendingReparents.clear();
     m_pendingDestructions.clear();
-    for (Entity* entity : m_rootEntities) {
-        DrawEntityNode(entity);
+
+    const ImGuiTreeNodeFlags entitiesFlags =
+        ImGuiTreeNodeFlags_DefaultOpen |
+        ImGuiTreeNodeFlags_OpenOnArrow |
+        ImGuiTreeNodeFlags_SpanAvailWidth |
+        ImGuiTreeNodeFlags_DrawLinesToNodes;
+    if (ImGui::TreeNodeEx("Entities", entitiesFlags, ICON_MDI_FOLDER_MULTIPLE " Entities"))
+    {
+        for (Entity* entity : m_rootEntities) {
+            DrawEntityNode(entity);
+        }
+        ImGui::TreePop();
     }
 
-    if (m_selectedEntity &&
+    if ((m_selectedEntity || m_levelSelected) &&
         ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
         ImGui::IsKeyPressed(ImGuiKey_Escape)) {
         m_selectedEntity = nullptr;

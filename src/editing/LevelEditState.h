@@ -12,15 +12,15 @@
 
 #include <memory>
 
-struct LevelComponent;
+class Level;
 class LevelEditSession;
 class LevelEditMesh;
 
 class LevelEditState
 {
 public:
-    // The map and its document must outlive the edit state.
-    explicit LevelEditState(LevelComponent& map);
+    // The level and its document must outlive the edit state.
+    explicit LevelEditState(Level& level);
     ~LevelEditState();
 
     // Колбэк сессии захватывает this
@@ -29,14 +29,14 @@ public:
 
     LevelEditSession& session() { return *m_session; }
     ILevelMesh& geometry();
-    LevelComponent& map() const { return *m_map; }
+    Level& level() const { return *m_level; }
 
     // Геометрия менялась с момента создания: при выходе из правки нужно пересобрать запечённый меш и физику
     bool changed() const { return m_changed; }
 
 private:
     bool m_changed = false;
-    LevelComponent* m_map = nullptr;
+    Level* m_level = nullptr;
     std::unique_ptr<LevelEditMesh> m_mesh;
     std::unique_ptr<LevelEditSession> m_session;   // объявим последним: его колбэк использует меш (уничтожается первым)
 };

@@ -17,8 +17,7 @@ class Entity;
 class SceneSerializer
 {
 public:
-    // Главная точка входа для загрузки любого файла (сцены или префаба)
-    // Возвращает true, если файл успешно прочитан и применен к WorldScene
+    // Загружает каталог scene package либо файл префаба.
     static bool LoadFile(WorldScene* scene, const std::string& filename);
     
     // Главные внешние методы для работы со сценой

@@ -12,7 +12,7 @@
 #include <filesystem>
 #include <memory>
 
-struct LevelComponent;
+class Level;
 class LevelEditSession;
 class LevelEditState;
 
@@ -25,14 +25,14 @@ public:
     LevelEditController(const LevelEditController&) = delete;
     LevelEditController& operator=(const LevelEditController&) = delete;
 
-    bool begin(LevelComponent* map);
-    void end(LevelComponent* map = nullptr);
-    bool isEditing(const LevelComponent* map) const;
-    bool isDirty(const LevelComponent* map) const;
-    LevelEditSession* session(LevelComponent* map) const;
-    bool save(LevelComponent* map);
-    bool importAsset(LevelComponent* map, const std::filesystem::path& source, bool overwrite = false);
-    bool reimportSource(LevelComponent* map);
+    bool begin(Level* level);
+    void end(Level* level = nullptr);
+    bool isEditing(const Level* level) const;
+    bool isDirty(const Level* level) const;
+    LevelEditSession* session(Level* level) const;
+    bool save(Level* level);
+    bool importAsset(Level* level, const std::filesystem::path& source);
+    bool reimportSource(Level* level);
 
 private:
     std::unique_ptr<LevelEditState> m_edit;

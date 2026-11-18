@@ -21,8 +21,9 @@
 #include "components/AudioComponent.h"
 #include "components/LightComponent.h"
 #include "components/MeshComponent.h"
-#include "components/LevelComponent.h"
 #include "components/RigidbodyComponent.h"
+#include "level/Level.h"
+#include "level/LevelDocumentIO.h"
 
 #include "assets/ModelLoader.h"
 #include "core/ProjectManager.h"
@@ -30,46 +31,146 @@
 #include "../vendor/json_fwd.hpp"
 #include <fstream>
 #include <iostream>
+#include <filesystem>
+#include <cmath>
 
 namespace
 {
+    bool ReadJsonFile(const std::filesystem::path& path, nlohmann::json& out)
+    {
+        std::ifstream file(path);
+        if (!file.is_open())
+        {
+            std::cerr << "[SceneSerializer] Cannot open " << path << '\n';
+            return false;
+        }
+        try
+        {
+            file >> out;
+        }
+        catch (const nlohmann::json::exception& error)
+        {
+            std::cerr << "[SceneSerializer] Invalid JSON in " << path << ": " << error.what() << '\n';
+            return false;
+        }
+        return true;
+    }
+
+    bool ReadPackageFile(const nlohmann::json& manifest, const char* key,
+                         const char* expectedName, bool nullable,
+                         std::filesystem::path& out)
+    {
+        if (!manifest.contains(key) || manifest[key].is_null())
+        {
+            if (nullable) return true;
+            std::cerr << "[SceneSerializer] Package manifest is missing '" << key << "'\n";
+            return false;
+        }
+        if (!manifest[key].is_string() || manifest[key].get<std::string>() != expectedName)
+        {
+            std::cerr << "[SceneSerializer] Unsupported '" << key << "' entry in package manifest\n";
+            return false;
+        }
+        out = expectedName;
+        return true;
+    }
 }
 
 bool SceneSerializer::LoadFile(WorldScene* scene, const std::string& filename)
 {
-    std::ifstream file(filename);
-    if (!file.is_open()) {
-        std::cerr << "[SceneSerializer] Не удалось открыть файл: " << filename << std::endl;
-        return false;
-    }
-    
     nlohmann::json rootJson;
-    try {
-        file >> rootJson;
-    } catch (const nlohmann::json::parse_error& e) {
-        std::cerr << "[SceneSerializer] Ошибка парсинга JSON: " << e.what() << std::endl;
-        return false;
+    const std::filesystem::path filePath(filename);
+
+    if (std::filesystem::is_directory(filePath))
+    {
+        const auto manifestPath = filePath / "manifest.json";
+        if (!ReadJsonFile(manifestPath, rootJson)) return false;
+        if (!rootJson.is_object() || !rootJson.contains("format") || !rootJson["format"].is_string() ||
+            rootJson["format"] != "cucumber.scene" || !rootJson.contains("version") ||
+            !rootJson["version"].is_number_integer() || rootJson["version"] != 1)
+        {
+            std::cerr << "[SceneSerializer] Unsupported or invalid scene package manifest: " << manifestPath << '\n';
+            return false;
+        }
+
+        std::filesystem::path sceneFile;
+        std::filesystem::path levelFile;
+        if (!ReadPackageFile(rootJson, "entities", "entities.json", false, sceneFile) ||
+            !ReadPackageFile(rootJson, "level", "level.json", false, levelFile))
+        {
+            return false;
+        }
+
+        float lightmapTexelsPerUnit = 1.0f / 8.0f;
+        if (rootJson.contains("lightmap_texels_per_unit"))
+        {
+            const auto& value = rootJson["lightmap_texels_per_unit"];
+            if (!value.is_number())
+            {
+                std::cerr << "[SceneSerializer] Invalid lightmap density in manifest\n";
+                return false;
+            }
+            lightmapTexelsPerUnit = value.get<float>();
+            if (!std::isfinite(lightmapTexelsPerUnit) || lightmapTexelsPerUnit <= 0.0f)
+            {
+                std::cerr << "[SceneSerializer] Invalid lightmap density in manifest\n";
+                return false;
+            }
+        }
+
+        nlohmann::json sceneJson;
+        if (!ReadJsonFile(filePath / sceneFile, sceneJson)) return false;
+        if (!sceneJson.is_object() || !sceneJson.contains("type") ||
+            !sceneJson["type"].is_string() || sceneJson["type"] != "scene")
+        {
+            std::cerr << "[SceneSerializer] Invalid entities.json in package: " << filePath << '\n';
+            return false;
+        }
+
+        LevelDocument level;
+        std::string error;
+        if (!LevelDocumentIO::Load(filePath / levelFile, level, error))
+        {
+            std::cerr << "[SceneSerializer] Cannot load level.json: " << error << '\n';
+            return false;
+        }
+
+        std::string levelText;
+        if (!LevelDocumentIO::ToString(level, levelText, error))
+        {
+            std::cerr << "[SceneSerializer] Cannot prepare level document: " << error << '\n';
+            return false;
+        }
+        sceneJson["level"] = nlohmann::json::parse(levelText);
+        sceneJson["level_settings"] = {
+            { "lightmap_texels_per_unit", lightmapTexelsPerUnit }
+        };
+
+        scene->m_filePath = filePath.string();
+        scene->m_name = filePath.stem().string();
+        return LoadSceneFromMemory(scene, sceneJson);
     }
-    
+
+    if (!ReadJsonFile(filePath, rootJson)) return false;
     if (!rootJson.contains("type") || !rootJson["type"].is_string()) {
         std::cerr << "Неизвестный формат: отсутствует параметр 'type'" << std::endl;
         return false;
     }
-    
-    scene->clear();
-    scene->m_filePath = filename;
-    
+
     std::string type = rootJson["type"];
-    
+
     if (type == "scene")
     {
-        return LoadSceneFromMemory(scene, rootJson);
+        std::cerr << "[SceneSerializer] Scene files must be opened as package directories: " << filename << '\n';
+        return false;
     }
-    
+
     if (type == "prefab")
     {
         scene->m_type = SceneType::Prefab;
-        file.close(); // Переоткроем файл внутри InstantiatePrefab
+        scene->clear();
+        scene->m_filePath = filename;
+        scene->m_name = filePath.stem().string();
         
         Entity* prefabRoot = InstantiatePrefab(
             scene, ProjectManager::Get().resolveProjectPath(filename).string(),
@@ -92,7 +193,7 @@ bool SceneSerializer::LoadFile(WorldScene* scene, const std::string& filename)
         return false;
     }
 
-    return true;
+    return false;
 }
 
 Entity* SceneSerializer::InstantiatePrefab(WorldScene* scene, const std::string& filename,
@@ -343,21 +444,76 @@ bool SceneSerializer::SavePrefab(WorldScene* scene, Entity* rootEntity, const st
 
 bool SceneSerializer::SaveScene(const WorldScene* scene, const std::string& filename)
 {
+    if (!scene || scene->isPrefabContext()) return false;
+
+    const std::filesystem::path packagePath(filename);
+    std::error_code filesystemError;
+    std::filesystem::create_directories(packagePath, filesystemError);
+    if (filesystemError)
+    {
+        std::cerr << "[SceneSerializer] Cannot create scene package " << packagePath
+                  << ": " << filesystemError.message() << '\n';
+        return false;
+    }
+
     nlohmann::json sceneJson;
-    if (!scene || !SaveSceneToMemory(scene, sceneJson)) {
+    if (!SaveSceneToMemory(scene, sceneJson)) {
         std::cerr << "[Engine] Не удалось подготовить данные сцены для сохранения." << std::endl;
         return false;
     }
-    
-    std::ofstream file(filename);
+
+    nlohmann::json manifest = {
+        { "format", "cucumber.scene" },
+        { "version", 1 },
+        { "entities", "entities.json" },
+        { "level", "level.json" },
+        { "lightmap", nullptr },
+        { "navmesh", nullptr },
+        { "editor", "editor.json" }
+    };
+
+    const Level* level = scene->getLevel();
+    if (!level)
+    {
+        std::cerr << "[SceneSerializer] A regular scene must own a Level\n";
+        return false;
+    }
+    std::string levelError;
+    if (!LevelDocumentIO::Save(packagePath / "level.json", level->document, levelError))
+    {
+        std::cerr << "[SceneSerializer] Cannot save level.json: " << levelError << '\n';
+        return false;
+    }
+    manifest["lightmap_texels_per_unit"] = level->lightmapTexelsPerUnit;
+    if (std::filesystem::exists(packagePath / "lightmap.bin")) manifest["lightmap"] = "lightmap.bin";
+    if (std::filesystem::exists(packagePath / "navmesh.bin")) manifest["navmesh"] = "navmesh.bin";
+
+    sceneJson.erase("level");
+    sceneJson.erase("level_settings");
+
+    std::ofstream file(packagePath / "entities.json");
     if (!file.is_open()) {
-        std::cerr << "[Engine] Не удалось открыть файл сцены для записи: " << filename << std::endl;
+        std::cerr << "[SceneSerializer] Cannot open entities.json for writing in " << packagePath << '\n';
         return false;
     }
 
     file << sceneJson.dump(4);
     if (!file) {
-        std::cerr << "[Engine] Не удалось записать файл сцены: " << filename << std::endl;
+        std::cerr << "[SceneSerializer] Cannot write entities.json in " << packagePath << '\n';
+        return false;
+    }
+    file.close();
+
+    std::ofstream manifestFile(packagePath / "manifest.json");
+    if (!manifestFile.is_open())
+    {
+        std::cerr << "[SceneSerializer] Cannot open manifest.json for writing in " << packagePath << '\n';
+        return false;
+    }
+    manifestFile << manifest.dump(2);
+    if (!manifestFile)
+    {
+        std::cerr << "[SceneSerializer] Cannot write manifest.json in " << packagePath << '\n';
         return false;
     }
 
@@ -432,16 +588,6 @@ void SceneSerializer::DeserializeEntity(const nlohmann::json& entityJson, Entity
         else if (compName == "LightComponent")
         {
             newComp = entity->addComponent<LightComponent>();
-        }
-        else if (compName == "LevelComponent")
-        {
-            std::string path = compData.at("source_map");
-            
-            newComp = entity->addComponent<LevelComponent>();
-            auto meshComp = static_cast<LevelComponent*>(newComp);
-            meshComp->load(compData);
-            componentDataLoaded = true;
-            meshComp->loadLevel(path);
         }
         else if (compName == "RigidbodyComponent")
         {
@@ -547,14 +693,35 @@ bool SceneSerializer::SaveSceneToMemory(const WorldScene* scene, nlohmann::json&
     
     sceneJson["entities"] = entitiesArray;
     sceneJson["type"] = "scene";
+
+    if (const Level* level = scene->getLevel())
+    {
+        std::string levelText;
+        std::string error;
+        if (!LevelDocumentIO::ToString(level->document, levelText, error))
+        {
+            std::cerr << "[SceneSerializer] Cannot serialize level snapshot: " << error << '\n';
+            return false;
+        }
+        sceneJson["level"] = nlohmann::json::parse(levelText);
+        sceneJson["level_settings"] = {
+            { "lightmap_texels_per_unit", level->lightmapTexelsPerUnit }
+        };
+    }
     
     return true;
 }
 
 bool SceneSerializer::LoadSceneFromMemory(WorldScene* scene, const nlohmann::json& sceneJson)
 {
-    scene->clear();
+    if (!sceneJson.is_object() || !sceneJson.contains("entities") || !sceneJson["entities"].is_array())
+    {
+        std::cerr << "[SceneSerializer] Invalid in-memory scene data\n";
+        return false;
+    }
+
     scene->m_type = SceneType::Level;
+    scene->clear();
     
     std::unordered_map<UID, Entity*> entityMap;
     // Мапа для последующего восстановления связей parent-child обычных сущностей
@@ -668,6 +835,42 @@ bool SceneSerializer::LoadSceneFromMemory(WorldScene* scene, const nlohmann::jso
     {
         Entity* parent = scene->findEntityByUID(parentUID);
         if (parent && child) child->setParent(parent, false);
+    }
+
+    if (sceneJson.contains("level"))
+    {
+        LevelDocument document;
+        std::string error;
+        if (!sceneJson["level"].is_object() ||
+            !LevelDocumentIO::FromString(sceneJson["level"].dump(), document, error))
+        {
+            std::cerr << "[SceneSerializer] Cannot deserialize level document: " << error << '\n';
+            return false;
+        }
+
+        float lightmapTexelsPerUnit = 1.0f / 8.0f;
+        if (sceneJson.contains("level_settings") &&
+            sceneJson["level_settings"].is_object() &&
+            sceneJson["level_settings"].contains("lightmap_texels_per_unit"))
+        {
+            const auto& value = sceneJson["level_settings"]["lightmap_texels_per_unit"];
+            if (!value.is_number())
+            {
+                std::cerr << "[SceneSerializer] Invalid lightmap density in scene data\n";
+                return false;
+            }
+            lightmapTexelsPerUnit = value.get<float>();
+            if (!std::isfinite(lightmapTexelsPerUnit) || lightmapTexelsPerUnit <= 0.0f)
+            {
+                std::cerr << "[SceneSerializer] Invalid lightmap density in scene data\n";
+                return false;
+            }
+        }
+
+        Level& level = scene->ensureLevel();
+        level.document = std::move(document);
+        level.lightmapTexelsPerUnit = lightmapTexelsPerUnit;
+        if (!level.rebuildFromDocument()) return false;
     }
     
     // ВСЕ сущности созданы, ВСЕ parent-child связи восстановлены.

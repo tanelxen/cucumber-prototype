@@ -5,10 +5,9 @@
 
 #include "LevelWireframe.h"
 
-#include "components/LevelComponent.h"
+#include "level/Level.h"
 #include "level/LevelDocument.h"
 #include "level/LevelMesh.h"
-#include "editing/LevelEditMesh.h"
 
 namespace
 {
@@ -64,23 +63,23 @@ void LevelWireframe::Collect(const LevelDocument& level, std::vector<OverlayRend
     }
 }
 
-uint32_t LevelWireframe::sync(LevelComponent* map)
+uint32_t LevelWireframe::sync(Level* level)
 {
-    if (!map) return 0;
+    if (!level) return 0;
 
-    const ILevelMesh* geometry = map->renderGeometry();
+    const ILevelMesh* geometry = level->renderGeometry();
     const uint64_t revision = geometry ? geometry->getRevision() : 0;
 
     if (m_set == 0) m_set = OverlayRender::Get().CreateLineSet();
     if (m_set == 0) return 0;   // OverlayRender ещё не инициализирован
 
-    if (!m_built || m_document != &map->level || m_revision != revision)
+    if (!m_built || m_document != &level->document || m_revision != revision)
     {
         std::vector<OverlayRender::StaticLine> lines;
-        Collect(map->level, lines);
+        Collect(level->document, lines);
         OverlayRender::Get().UpdateLineSet(m_set, lines, kWireWidthPx);
 
-        m_document = &map->level;
+        m_document = &level->document;
         m_revision = revision;
         m_built = true;
     }

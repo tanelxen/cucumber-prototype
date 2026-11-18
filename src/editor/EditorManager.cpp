@@ -194,23 +194,26 @@ bool EditorManager::openScene(const std::string& filePath)
     m_levelEditController->end();
     setEntity(nullptr);
     SceneManager::Get().replaceActiveScene(std::move(scene));
-    loadEditorCameraState(filePath);
+    if (!SceneManager::Get().getActiveScene()->isPrefabContext()) loadEditorCameraState(filePath);
     m_prefabEdit.reset();
     return true;
 }
 
 void EditorManager::saveCurrentScene()
 {
-    SceneManager::Get().saveCurrent();
-    if (const auto* scene = SceneManager::Get().getActiveScene())
+    if (!SceneManager::Get().saveCurrent()) return;
+    if (const auto* scene = SceneManager::Get().getActiveScene(); scene && !scene->isPrefabContext())
         saveEditorCameraState(scene->m_filePath);
 }
 
 void EditorManager::saveCurrentSceneAs(const std::string& filePath)
 {
     if (!SceneManager::Get().getActiveScene()) return;
-    SceneManager::Get().saveCurrentAs(filePath);
-    saveEditorCameraState(filePath);
+    if (SceneManager::Get().saveCurrentAs(filePath))
+    {
+        if (const auto* scene = SceneManager::Get().getActiveScene(); scene && !scene->isPrefabContext())
+            saveEditorCameraState(scene->m_filePath);
+    }
 }
 
 bool EditorManager::enterPrefabEditMode(const std::string& prefabPath)
@@ -264,9 +267,9 @@ void EditorManager::stopSimulation()
 
 void EditorManager::saveEditorCameraState(const std::filesystem::path& scenePath)
 {
-    if (scenePath.empty() || !scenePath.has_extension()) return;
+    if (scenePath.empty()) return;
 
-    const std::filesystem::path statePath = scenePath.string() + ".editor.json";
+    const std::filesystem::path statePath = scenePath / "editor.json";
     std::ofstream file(statePath);
     if (!file.is_open())
     {
@@ -283,14 +286,8 @@ void EditorManager::loadEditorCameraState(const std::filesystem::path& scenePath
     editorCamera() = EditorCamera{};
     if (scenePath.empty()) return;
 
-    const std::filesystem::path statePath = scenePath.string() + ".editor.json";
+    const std::filesystem::path statePath = scenePath / "editor.json";
     std::filesystem::path sourcePath = statePath;
-    bool legacy = false;
-    if (!std::filesystem::exists(sourcePath))
-    {
-        sourcePath = scenePath;
-        legacy = true;
-    }
     if (!std::filesystem::exists(sourcePath)) return;
 
     std::ifstream file(sourcePath);
@@ -311,10 +308,9 @@ void EditorManager::loadEditorCameraState(const std::filesystem::path& scenePath
         return;
     }
 
-    const char* key = legacy ? "editor_camera" : "camera";
+    const char* key = "camera";
     if (!data.is_object() || !data.contains(key) || !LoadCamera(data[key], editorCamera()))
     {
-        if (legacy && !data.contains(key)) return;
         std::cerr << "[EditorManager] Invalid editor camera data in " << sourcePath << '\n';
     }
 }
@@ -537,10 +533,16 @@ void EditorManager::drawMenuBar()
         
         if (ImGui::BeginMenu("File"))
         {
-            if (ImGui::MenuItem("Load Scene or Prefab")) {
-                char const * filter[3] = { "*.json", "*.scene", "*.prefab" };
+            if (ImGui::MenuItem("Open Scene Package")) {
                 const auto scenesPath = ProjectManager::Get().scenesPath().string();
-                const char* path = tinyfd_openFileDialog("Open Scene or Prefab", scenesPath.c_str(), 3, filter, NULL, 0);
+                const char* path = tinyfd_selectFolderDialog("Open Scene Package", scenesPath.c_str());
+                if (path != nullptr) openScene(path);
+            }
+
+            if (ImGui::MenuItem("Open Prefab...")) {
+                char const * filter[1] = { "*.prefab" };
+                const auto prefabsPath = (ProjectManager::Get().assetsPath() / "prefabs").string();
+                const char* path = tinyfd_openFileDialog("Open Prefab", prefabsPath.c_str(), 1, filter, NULL, 0);
                 if (path != nullptr) openScene(path);
             }
             
@@ -550,13 +552,19 @@ void EditorManager::drawMenuBar()
             
             if (ImGui::MenuItem("Save As..."))
             {
-                char const * filter[3] = { "*.json", "*.scene", "*.prefab" };
-                const auto scenesPath = ProjectManager::Get().scenesPath().string();
-                const char* path = tinyfd_saveFileDialog("Save Prefab", scenesPath.c_str(), 3, filter, NULL);
-                
-                if (path != nullptr)
+                if (activeScene && activeScene->isPrefabContext())
                 {
-                    saveCurrentSceneAs(path);
+                    char const * filter[1] = { "*.prefab" };
+                    const auto prefabsPath = (ProjectManager::Get().assetsPath() / "prefabs").string();
+                    const char* path = tinyfd_saveFileDialog("Save Prefab", prefabsPath.c_str(), 1, filter, NULL);
+                    if (path != nullptr) saveCurrentSceneAs(path);
+                }
+                else
+                {
+                    char const * filter[1] = { "*.scene" };
+                    const auto scenesPath = ProjectManager::Get().scenesPath().string();
+                    const char* path = tinyfd_saveFileDialog("Save Scene Package", scenesPath.c_str(), 1, filter, NULL);
+                    if (path != nullptr) saveCurrentSceneAs(path);
                 }
             }
             
@@ -657,7 +665,11 @@ void EditorManager::drawProjectLauncher()
     if (ImGui::Button("Browse..."))
     {
         const char* path = tinyfd_selectFolderDialog("Open Project", ".");
-        if (path) openProjectPath(path);
+        if (path)
+        {
+            m_projectError.clear();
+            openProjectPath(path);
+        }
     }
     
     ImGui::SameLine();
@@ -674,6 +686,12 @@ void EditorManager::drawProjectLauncher()
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
+
+    if (!m_projectError.empty())
+    {
+        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "Error: %s", m_projectError.c_str());
+        ImGui::Spacing();
+    }
     
     // --- ДИНАМИЧЕСКАЯ ФОРМА СОЗДАНИЯ ПРОЕКТА ---
     if (m_showCreateForm)
@@ -702,7 +720,7 @@ void EditorManager::drawProjectLauncher()
             if (ProjectManager::Get().createProject(m_projectLocationBuffer, m_projectNameBuffer, error))
             {
                 m_showCreateForm = false; // Закрываем форму при успехе
-                openProjectPath(ProjectManager::Get().projectPath());
+                openProjectPath(std::filesystem::path(m_projectLocationBuffer) / m_projectNameBuffer);
             }
             else
             {
@@ -716,12 +734,6 @@ void EditorManager::drawProjectLauncher()
         {
             m_showCreateForm = false; // Просто скрываем форму
             m_projectError.clear();
-        }
-        
-        if (!m_projectError.empty())
-        {
-            ImGui::Spacing();
-            ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "Error: %s", m_projectError.c_str());
         }
         
         ImGui::Spacing();
@@ -799,26 +811,28 @@ void EditorManager::drawProjectLauncher()
 
 bool EditorManager::openProjectPath(const std::filesystem::path& path)
 {
+    m_projectError.clear();
     std::string error;
     auto& projectManager = ProjectManager::Get();
     
     if (!projectManager.openProject(path, error))
     {
         m_projectError = std::move(error);
+        m_showProjectLauncher = true;
         return false;
     }
-    
-    createNewScene();
     
     if (!ScriptEngine::get().init(projectManager.scriptsPath().string()))
     {
         m_projectError = "Не удалось инициализировать AngelScript для проекта.";
+        m_showProjectLauncher = true;
         return false;
     }
     
     if (!ScriptEngine::get().CompileAllScripts(projectManager.scriptsPath().string()))
     {
         m_projectError = "Не удалось скомпилировать скрипты проекта.";
+        m_showProjectLauncher = true;
         return false;
     }
     
@@ -837,6 +851,7 @@ bool EditorManager::openProjectPath(const std::filesystem::path& path)
     if (!sceneOpened)
     {
         m_projectError = "Не удалось загрузить стартовую сцену проекта.";
+        m_showProjectLauncher = true;
         return false;
     }
     
@@ -884,12 +899,18 @@ void EditorManager::setEntity(Entity *entity)
     }
 }
 
+void EditorManager::setLevelSelected(bool selected)
+{
+    setEntity(nullptr);
+    m_pInspectorPanel->setLevelSelected(selected);
+    m_pHierarchyPanel->setLevelSelected(selected);
+}
+
 void EditorManager::drawEntityCreationMenu(WorldScene& scene, const glm::vec3& position)
 {
     Entity* created = nullptr;
     
     if (ImGui::MenuItem("Empty"))       created = EntityFactory::CreateEmpty(scene, position);
-    if (ImGui::MenuItem("WorldStatic")) created = EntityFactory::CreateWorldStatic(scene, position);
     if (ImGui::MenuItem("Light"))       created = EntityFactory::CreateLight(scene, position);
     
     if (created) setEntity(created);

@@ -21,10 +21,12 @@ public:
     ~InspectorPanel() = default;
     
     void setEntity(Entity* entity);
+    void setLevelSelected(bool selected) { m_levelSelected = selected; }
     void draw() override;
     
 private:
-    Entity* m_entity;
+    Entity* m_entity = nullptr;
+    bool m_levelSelected = false;
     
     void DrawInspector(Entity* selectedEntity);
     void DrawNormalEntityComponents(Entity* entity);

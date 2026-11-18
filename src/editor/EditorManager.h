@@ -30,7 +30,7 @@ struct ViewDesc;
 
 class Material;
 class Entity;
-struct LevelComponent;
+class Level;
 class LevelEditSession;
 class LevelEditController;
 struct EditorPrefabEditState;
@@ -44,6 +44,7 @@ public:
     void init(struct GLFWwindow* window);
     
     void setEntity(Entity* entity);
+    void setLevelSelected(bool selected);
     void setMaterial(Material* material);
     void drawEntityCreationMenu(WorldScene& scene, const glm::vec3& position);
     LevelEditController& levelEditController();

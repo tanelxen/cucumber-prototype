@@ -21,7 +21,7 @@
 #include <vector>
 
 struct LevelDocument;
-struct LevelComponent;
+class Level;
 
 class LevelWireframe
 {
@@ -34,7 +34,7 @@ public:
 
     // Приводит набор линий в соответствие с картой (перестройка только при смене ревизии).
     // Возвращает id набора для ViewDesc::overlayLines, 0 если рисовать нечего (нет карты).
-    uint32_t sync(LevelComponent* map);
+    uint32_t sync(Level* level);
 
     // Освобождает набор линий (GL-буфер)
     void release();

@@ -5,7 +5,7 @@
 
 #include "TextureBrowserPanel.h"
 
-#include "components/LevelComponent.h"
+#include "level/Level.h"
 #include "EditorManager.h"
 #include "LevelEditController.h"
 #include "scene/SceneManager.h"
@@ -237,7 +237,7 @@ void TextureBrowserPanel::draw()
     TextureLibrary& library = TextureLibrary::Get();
 
     auto* scene = SceneManager::Get().getActiveScene();
-    LevelComponent* map = scene ? scene->getLevel() : nullptr;
+    Level* map = scene ? scene->getLevel() : nullptr;
     LevelEditSession* session = g_EditorManager && map
         ? g_EditorManager->levelEditController().session(map)
         : nullptr;

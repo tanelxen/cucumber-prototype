@@ -7,11 +7,11 @@
 
 #include "LevelEditController.h"
 
-#include "components/LevelComponent.h"
+#include "level/Level.h"
 #include "editing/LevelEditSession.h"
 #include "editing/LevelEditState.h"
-#include "scene/Entity.h"
 #include "scene/World.h"
+#include "scene/SceneManager.h"
 #include "LevelFiles.h"
 
 LevelEditController::LevelEditController() = default;
@@ -21,93 +21,93 @@ LevelEditController::~LevelEditController()
     end();
 }
 
-bool LevelEditController::begin(LevelComponent* map)
+bool LevelEditController::begin(Level* level)
 {
-    if (!map) return false;
-    if (isEditing(map)) return true;
+    if (!level) return false;
+    if (isEditing(level)) return true;
     end();
 
-    if (map->isBaking())
+    if (level->isBaking())
     {
-        map->bakeStatus = "Cancel baking first";
+        level->bakeStatus = "Cancel baking first";
         return false;
     }
-    if (map->owner && map->owner->scene && map->owner->scene->isSimulationMode()) return false;
-    if (map->path == LevelComponent::kNoMap)
-    {
-        const auto path = LevelFiles::NextUntitledPath();
-        std::string error;
-        if (!LevelFiles::CreateEmpty(path, error))
-        {
-            map->bakeStatus = error;
-            return false;
-        }
-        if (!map->loadLevel(path)) return false;
-    }
+    auto* scene = SceneManager::Get().getActiveScene();
+    if (!scene || scene->getLevel() != level || scene->isSimulationMode()) return false;
 
-    m_edit = std::make_unique<LevelEditState>(*map);
-    map->setEditorGeometry(&m_edit->geometry());
-    map->bakeStatus = "Editing geometry";
+    m_edit = std::make_unique<LevelEditState>(*level);
+    level->setEditorGeometry(&m_edit->geometry());
+    level->bakeStatus = "Editing geometry";
     return true;
 }
 
-void LevelEditController::end(LevelComponent* map)
+void LevelEditController::end(Level* level)
 {
-    if (!m_edit || (map && &m_edit->map() != map)) return;
+    if (!m_edit || (level && &m_edit->level() != level)) return;
 
-    LevelComponent& editedMap = m_edit->map();
-    if (m_edit->session().history().isDirty()) editedMap.markLevelDirty();
+    Level& editedLevel = m_edit->level();
+    if (m_edit->session().history().isDirty()) editedLevel.markDirty();
     const bool geometryChanged = m_edit->changed();
-    editedMap.setEditorGeometry(nullptr);
+    editedLevel.setEditorGeometry(nullptr);
     m_edit.reset();
-    editedMap.bakeStatus.clear();
+    editedLevel.bakeStatus.clear();
 
-    if (geometryChanged) editedMap.rebuildFromDocument();
+    if (geometryChanged) editedLevel.rebuildFromDocument();
 }
 
-bool LevelEditController::isEditing(const LevelComponent* map) const
+bool LevelEditController::isEditing(const Level* level) const
 {
-    return m_edit && &m_edit->map() == map;
+    return m_edit && &m_edit->level() == level;
 }
 
-bool LevelEditController::isDirty(const LevelComponent* map) const
+bool LevelEditController::isDirty(const Level* level) const
 {
-    return map && (map->isLevelDirty() ||
-                   (isEditing(map) && m_edit->session().history().isDirty()));
+    return level && (level->isDirty() ||
+                     (isEditing(level) && m_edit->session().history().isDirty()));
 }
 
-LevelEditSession* LevelEditController::session(LevelComponent* map) const
+LevelEditSession* LevelEditController::session(Level* level) const
 {
-    return isEditing(map) ? &m_edit->session() : nullptr;
+    return isEditing(level) ? &m_edit->session() : nullptr;
 }
 
-bool LevelEditController::save(LevelComponent* map)
+bool LevelEditController::save(Level* level)
 {
-    if (!map || !map->saveLevel()) return false;
-    if (isEditing(map)) m_edit->session().history().markSaved();
+    if (!level) return false;
+    auto* scene = SceneManager::Get().getActiveScene();
+    if (!scene || scene->getLevel() != level || scene->m_filePath.empty())
+    {
+        level->bakeStatus = "Save the scene package before saving level changes";
+        return false;
+    }
+    if (!SceneManager::Get().saveCurrent()) return false;
+    level->markSaved();
+    if (isEditing(level)) m_edit->session().history().markSaved();
     return true;
 }
 
-bool LevelEditController::importAsset(LevelComponent* map, const std::filesystem::path& source, bool overwrite)
+bool LevelEditController::importAsset(Level* level, const std::filesystem::path& source)
 {
-    if (!map || isEditing(map)) return false;
-    std::filesystem::path levelPath;
+    if (!level || isEditing(level)) return false;
     std::string error;
-    if (!LevelFiles::Import(source, overwrite, levelPath, error))
+    LevelDocument imported;
+    if (!LevelFiles::Import(source, imported, error))
     {
-        map->bakeStatus = error;
+        level->bakeStatus = error;
         return false;
     }
-    return map->loadLevel(levelPath);
+    level->document = std::move(imported);
+    level->markDirty();
+    return level->rebuildFromDocument();
 }
 
-bool LevelEditController::reimportSource(LevelComponent* map)
+bool LevelEditController::reimportSource(Level* level)
 {
-    if (!map) return false;
-    if (map->level.sourceMap.empty())
+    if (!level) return false;
+    if (level->document.sourceMap.empty())
     {
-        map->bakeStatus = "This level was not imported from a .map";
+        level->bakeStatus = "This level was not imported from a .map";
         return false;
     }
-    return importAsset(map, map->level.sourceMap, true);
+    return importAsset(level, level->document.sourceMap);
 }
