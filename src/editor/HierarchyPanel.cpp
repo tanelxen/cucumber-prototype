@@ -8,7 +8,7 @@
 #include "HierarchyPanel.h"
 
 #include "ViewportPanel.h"
-#include "UIManager.h"
+#include "EditorManager.h"
 
 #include "core/ProjectManager.h"
 #include "scene/SceneManager.h"
@@ -35,7 +35,7 @@ void HierarchyPanel::draw()
     {
         m_scene = activeScene;
         m_selectedEntity = nullptr;
-        g_UIManager->setEntity(nullptr);
+        g_EditorManager->setEntity(nullptr);
     }
     
     if (!activeScene)
@@ -56,7 +56,7 @@ void HierarchyPanel::draw()
 //        const glm::ivec2 viewportSize = g_UIManager->m_pViewportPanel->viewport().size();
 //        const glm::vec2 viewportCenter = glm::vec2(viewportSize) * 0.5f;
 //        const glm::vec3 creationPosition = g_UIManager->m_pViewportPanel->getCreationPositionAt(viewportCenter);
-        g_UIManager->drawEntityCreationMenu(*activeScene, {0, 0, 0});
+        g_EditorManager->drawEntityCreationMenu(*activeScene, {0, 0, 0});
         ImGui::EndPopup();
     }
     
@@ -75,7 +75,7 @@ void HierarchyPanel::draw()
             if (entity)
             {
                 m_selectedEntity = entity;
-                g_UIManager->setEntity(m_selectedEntity);
+                g_EditorManager->setEntity(m_selectedEntity);
             }
         }
     }
@@ -107,12 +107,12 @@ void HierarchyPanel::draw()
     if (m_selectedEntity && m_liveEntities.contains(m_selectedEntity) && m_selectedEntity->isPendingKill())
     {
         m_selectedEntity = nullptr;
-        g_UIManager->setEntity(nullptr);
+        g_EditorManager->setEntity(nullptr);
     }
     else if (m_selectedEntity && !m_liveEntities.contains(m_selectedEntity))
     {
         m_selectedEntity = nullptr;
-        g_UIManager->setEntity(nullptr);
+        g_EditorManager->setEntity(nullptr);
     }
 
     m_rootEntities.clear();
@@ -136,14 +136,14 @@ void HierarchyPanel::draw()
         ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
         ImGui::IsKeyPressed(ImGuiKey_Escape)) {
         m_selectedEntity = nullptr;
-        g_UIManager->setEntity(nullptr);
+        g_EditorManager->setEntity(nullptr);
     }
 
     const ImVec2 emptySpace = ImGui::GetContentRegionAvail();
     if (emptySpace.x > 0.0f && emptySpace.y > 0.0f &&
         ImGui::InvisibleButton("##empty_hierarchy_space", emptySpace)) {
         m_selectedEntity = nullptr;
-        g_UIManager->setEntity(nullptr);
+        g_EditorManager->setEntity(nullptr);
     }
 
     for (Entity* entity : m_pendingDestructions) {
@@ -212,7 +212,7 @@ void HierarchyPanel::DrawEntityNode(Entity* entity)
     if (ImGui::IsMouseReleased(ImGuiMouseButton_Left) && ImGui::IsItemHovered(ImGuiHoveredFlags_None))
     {
         m_selectedEntity = entity;
-        g_UIManager->setEntity(m_selectedEntity);
+        g_EditorManager->setEntity(m_selectedEntity);
     }
     
     // --- 1. DRAG-N-DROP: ИСТОЧНИК (Тащим этот объект) ---
@@ -252,7 +252,7 @@ void HierarchyPanel::DrawEntityNode(Entity* entity)
             m_pendingDestructions.push_back(entity);
             if (m_selectedEntity == entity) {
                 m_selectedEntity = nullptr;
-                g_UIManager->setEntity(nullptr);
+                g_EditorManager->setEntity(nullptr);
             }
         }
         

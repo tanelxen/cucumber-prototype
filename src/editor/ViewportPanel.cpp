@@ -12,7 +12,7 @@
 #include "scene/World.h"
 #include "scene/Entity.h"
 
-#include "UIManager.h"
+#include "EditorManager.h"
 #include "LevelEditController.h"
 
 #include "editing/LevelEditSession.h"
@@ -32,7 +32,7 @@ namespace
     LevelEditSession* ActiveEditSession(WorldScene& scene)
     {
         auto* map = scene.getLevel();
-        return g_UIManager && map ? g_UIManager->levelEditController().session(map) : nullptr;
+        return g_EditorManager && map ? g_EditorManager->levelEditController().session(map) : nullptr;
     }
 }
 

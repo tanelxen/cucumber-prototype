@@ -8,7 +8,7 @@
 #include "InspectorPanel.h"
 #include "ComponentInspector.h"
 #include "AssetsPanel.h"
-#include "UIManager.h"
+#include "EditorManager.h"
 
 #include "scene/Entity.h"
 #include "scene/World.h"
@@ -253,8 +253,8 @@ void InspectorPanel::ProcessAssetInInspector(AssetDragPayload* data)
     if (data->type == AssetType_Map)
     {
         auto levelComponent = m_entity->addComponent<LevelComponent>();
-        if (g_UIManager && !g_UIManager->levelEditController().isEditing(levelComponent))
-            g_UIManager->levelEditController().importAsset(levelComponent, data->path, true);
+        if (g_EditorManager && !g_EditorManager->levelEditController().isEditing(levelComponent))
+            g_EditorManager->levelEditController().importAsset(levelComponent, data->path, true);
     }
     else if (data->type == AssetType_Audio)
     {

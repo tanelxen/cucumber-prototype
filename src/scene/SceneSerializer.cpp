@@ -27,7 +27,7 @@
 #include "assets/ModelLoader.h"
 #include "core/ProjectManager.h"
 #include "editor/EditorCamera.h"
-#include "editor/UIManager.h"
+#include "editor/EditorManager.h"
 
 #include "../vendor/json_fwd.hpp"
 #include <fstream>
@@ -53,9 +53,9 @@ bool ReadVector3(const nlohmann::json& value, glm::vec3& result)
 
 void SaveEditorCamera(nlohmann::json& sceneJson)
 {
-    if (!g_UIManager) return;
+    if (!g_EditorManager) return;
 
-    const EditorCamera& camera = g_UIManager->editorCamera();
+    const EditorCamera& camera = g_EditorManager->editorCamera();
     sceneJson["editor_camera"] = {
         {"position", {camera.position.x, camera.position.y, camera.position.z}},
         {"yaw", camera.yaw},
@@ -68,9 +68,9 @@ void SaveEditorCamera(nlohmann::json& sceneJson)
 
 void LoadEditorCamera(const nlohmann::json& sceneJson)
 {
-    if (!g_UIManager) return;
+    if (!g_EditorManager) return;
 
-    EditorCamera& camera = g_UIManager->editorCamera();
+    EditorCamera& camera = g_EditorManager->editorCamera();
     camera = EditorCamera{};
 
     if (!sceneJson.contains("editor_camera")) return;

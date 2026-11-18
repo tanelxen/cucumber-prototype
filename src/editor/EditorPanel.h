@@ -9,7 +9,7 @@
 
 #include <string>
 
-class UIManager;
+class EditorManager;
 
 class EditorPanel
 {
@@ -23,5 +23,5 @@ public:
     std::string m_name;
     bool isVisible = true;
 
-    UIManager* m_manager = nullptr;     // выставляет UIManager при регистрации панели
+    EditorManager* m_manager = nullptr;     // выставляет UIManager при регистрации панели
 };

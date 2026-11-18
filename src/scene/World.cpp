@@ -8,7 +8,7 @@
 #include "World.h"
 #include "core/Input.h"
 
-#include "editor/UIManager.h"
+#include "editor/EditorManager.h"
 
 #include "Entity.h"
 
@@ -45,7 +45,7 @@ void WorldScene::clear()
         entity->destroy();
     }
     
-    g_UIManager->setEntity(nullptr); // HACK
+    g_EditorManager->setEntity(nullptr); // HACK
 }
 
 void WorldScene::awake()

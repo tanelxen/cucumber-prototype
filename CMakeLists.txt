@@ -257,11 +257,8 @@ set(SRC_AUDIO
 )
 
 set(SRC_EDITOR
-    src/editor/TextureLibrary.cpp
-    src/editor/TextureLibrary.h
-    
-    src/editor/UIManager.cpp
-    src/editor/UIManager.h
+    src/editor/EditorManager.cpp
+    src/editor/EditorManager.h
 
     src/editor/ViewportPanel.cpp
     src/editor/ViewportPanel.h
@@ -281,6 +278,8 @@ set(SRC_EDITOR
     
     src/editor/TextureBrowserPanel.cpp
     src/editor/TextureBrowserPanel.h
+    src/editor/TextureLibrary.cpp
+    src/editor/TextureLibrary.h
     src/editor/TexturingPanel.cpp
     src/editor/TexturingPanel.h
     

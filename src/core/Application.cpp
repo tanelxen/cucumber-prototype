@@ -11,7 +11,7 @@
 
 #include "ui/GameUI.h"
 
-#include "editor/UIManager.h"
+#include "editor/EditorManager.h"
 
 #include "scene/SceneManager.h"
 #include "scene/World.h"
@@ -83,7 +83,7 @@ Application::Application()
 
     initSubSystems();
     
-    m_pUIManager = new UIManager();
+    m_pUIManager = new EditorManager();
     m_pUIManager->init(m_pWindow);
     
     // У нас свое ограничение частоты кадров

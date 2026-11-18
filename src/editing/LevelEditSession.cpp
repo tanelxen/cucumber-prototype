@@ -5,7 +5,7 @@
 
 #include "LevelEditSession.h"
 
-#include "editor/UIManager.h"
+#include "editor/EditorManager.h"
 #include "BlockTool.h"
 #include "LevelClipboard.h"
 #include "SelectTool.h"
@@ -26,7 +26,7 @@ LevelEditSession::~LevelEditSession() = default;
 
 double LevelEditSession::gridSize() const
 {
-    return g_UIManager->gridSize;
+    return g_EditorManager->gridSize;
 }
 
 void LevelEditSession::notify(const ChangeSet& changes)

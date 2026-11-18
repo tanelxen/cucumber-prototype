@@ -22,7 +22,7 @@ struct Application
     
 private:
     struct GLFWwindow* m_pWindow = nullptr;
-    class UIManager* m_pUIManager = nullptr;
+    class EditorManager* m_pUIManager = nullptr;
     std::unique_ptr<Renderer> m_pRenderer;
     bool m_cursorEnabled = true;
     

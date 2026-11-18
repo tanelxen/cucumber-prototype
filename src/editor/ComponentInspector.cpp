@@ -9,7 +9,7 @@
 
 #include "InspectorPanel.h"
 #include "AssetsPanel.h"
-#include "UIManager.h"
+#include "EditorManager.h"
 #include "LevelEditController.h"
 
 #include "core/ProjectManager.h"
@@ -363,30 +363,30 @@ static void DrawLevelComponent(LevelComponent* comp)
             const ImU32 color = isModel ? IM_COL32(80, 190, 110, 230) : IM_COL32(220, 100, 70, 230);
             ImGui::GetWindowDrawList()->AddRect(fieldMin, fieldMax, color, 0.0f, 0, 1.0f);
             
-            if (payload->IsDelivery() && isModel && g_UIManager &&
-                !g_UIManager->levelEditController().isEditing(comp))
+            if (payload->IsDelivery() && isModel && g_EditorManager &&
+                !g_EditorManager->levelEditController().isEditing(comp))
             {
-                g_UIManager->levelEditController().importAsset(comp, info->path, true);
+                g_EditorManager->levelEditController().importAsset(comp, info->path, true);
             }
         }
         ImGui::EndDragDropTarget();
     }
     ImGui::PopStyleColor();
     
-    if (g_UIManager && g_UIManager->levelEditController().isEditing(comp))
+    if (g_EditorManager && g_EditorManager->levelEditController().isEditing(comp))
     {
-        if (ImGui::Button("Done")) g_UIManager->levelEditController().end(comp);
+        if (ImGui::Button("Done")) g_EditorManager->levelEditController().end(comp);
         ImGui::SameLine();
-        if (ImGui::Button("Save")) g_UIManager->levelEditController().save(comp);
-        if (g_UIManager->levelEditController().isDirty(comp)) ImGui::TextColored(ImVec4(1, 0.7f, 0.2f, 1), "Unsaved changes");
+        if (ImGui::Button("Save")) g_EditorManager->levelEditController().save(comp);
+        if (g_EditorManager->levelEditController().isDirty(comp)) ImGui::TextColored(ImVec4(1, 0.7f, 0.2f, 1), "Unsaved changes");
         return;   // Reload / Bake / Rebuild UVs в режиме правки недоступны
     }
-    if (ImGui::Button("Edit") && g_UIManager) g_UIManager->levelEditController().begin(comp);
+    if (ImGui::Button("Edit") && g_EditorManager) g_EditorManager->levelEditController().begin(comp);
     ImGui::SameLine();
     
     if (ImGui::Button("Reimport"))
     {
-        if (g_UIManager) g_UIManager->levelEditController().reimportSource(comp);
+        if (g_EditorManager) g_EditorManager->levelEditController().reimportSource(comp);
     }
     
     ImGui::SameLine();

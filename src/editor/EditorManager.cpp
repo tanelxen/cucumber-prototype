@@ -1,11 +1,11 @@
 //
-//  UIManager.cpp
+//  EditorManager.cpp
 //  Cucumber
 //
 //  Created by Fedor Artemenkov on 08.08.26.
 //
 
-#include "UIManager.h"
+#include "EditorManager.h"
 
 #include "renderer/RenderDevice.h"
 #include "TextureLibrary.h"
@@ -53,7 +53,7 @@ static void DrawScriptConsoleWindow();
 static ImTextureID LoadTextureFromFile(const char* filename);
 static ImTextureID s_projectIcon = 0;
 
-UIManager::UIManager()
+EditorManager::EditorManager()
 {
     const char* home = std::getenv("HOME");
     const std::string defaultLocation = home
@@ -93,24 +93,24 @@ UIManager::UIManager()
 
     m_levelEditController = std::make_unique<LevelEditController>();
     
-    g_UIManager = this;
+    g_EditorManager = this;
     
     s_projectIcon = LoadTextureFromFile("resources/icons/project.png");
 }
 
-UIManager::~UIManager()
+EditorManager::~EditorManager()
 {
     m_levelEditController->end();
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
 }
 
-LevelEditController& UIManager::levelEditController()
+LevelEditController& EditorManager::levelEditController()
 {
     return *m_levelEditController;
 }
 
-void UIManager::update(float dt)
+void EditorManager::update(float dt)
 {
     for (auto panel : m_panels)
     {
@@ -118,7 +118,7 @@ void UIManager::update(float dt)
     }
 }
 
-void UIManager::collectViews(WorldScene& scene, std::vector<ViewDesc>& out)
+void EditorManager::collectViews(WorldScene& scene, std::vector<ViewDesc>& out)
 {
     // Общее для всех видов за этот кадр
     EditorViewContext context;
@@ -149,14 +149,14 @@ void UIManager::collectViews(WorldScene& scene, std::vector<ViewDesc>& out)
     }
 }
 
-void UIManager::startFrame()
+void EditorManager::startFrame()
 {
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
 }
 
-void UIManager::draw()
+void EditorManager::draw()
 {
     glEnable(GL_FRAMEBUFFER_SRGB);
     
@@ -225,7 +225,7 @@ static void InitFonts(ImGuiIO& io)
     //    io.Fonts->AddFontFromFileTTF("resources/fonts/materialdesignicons-webfont.ttf", 18.0f, &config, icon_ranges);
 }
 
-void UIManager::init(struct GLFWwindow *window)
+void EditorManager::init(struct GLFWwindow *window)
 {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -314,7 +314,7 @@ void UIManager::init(struct GLFWwindow *window)
     colors[ImGuiCol_ScrollbarBg]         = ImVec4(0.15, 0.15, 0.15, 1.0);
 }
 
-void UIManager::showTextureBrowser()
+void EditorManager::showTextureBrowser()
 {
     m_pTextureBrowserPanel->isVisible = true;
     m_pTextureBrowserPanel->requestFocus();
@@ -323,7 +323,7 @@ void UIManager::showTextureBrowser()
 #include "scene/SceneSerializer.h"
 #include "scene/SceneManager.h"
 
-void UIManager::drawMenuBar()
+void EditorManager::drawMenuBar()
 {
     if (ImGui::BeginMainMenuBar())
     {
@@ -428,7 +428,7 @@ void UIManager::drawMenuBar()
     }
 }
 
-void UIManager::drawProjectLauncher()
+void EditorManager::drawProjectLauncher()
 {
     ImGuiViewport* viewport = ImGui::GetMainViewport();
     // Немного увеличим высоту окна по умолчанию, чтобы комфортно вмещать и форму, и список
@@ -591,7 +591,7 @@ void UIManager::drawProjectLauncher()
 }
 
 
-bool UIManager::openProjectPath(const std::filesystem::path& path)
+bool EditorManager::openProjectPath(const std::filesystem::path& path)
 {
     std::string error;
     auto& projectManager = ProjectManager::Get();
@@ -642,17 +642,17 @@ bool UIManager::openProjectPath(const std::filesystem::path& path)
     return true;
 }
 
-EditorCamera& UIManager::editorCamera()
+EditorCamera& EditorManager::editorCamera()
 {
     return m_pViewportPanel->viewport().camera();
 }
 
-void UIManager::resetEditorCamera()
+void EditorManager::resetEditorCamera()
 {
     editorCamera() = EditorCamera{};
 }
 
-void UIManager::drawPanels()
+void EditorManager::drawPanels()
 {
     TextureLibrary::Get().pumpPreviews(static_cast<uint64_t>(ImGui::GetFrameCount()));
     
@@ -667,7 +667,7 @@ void UIManager::drawPanels()
     DrawScriptConsoleWindow();
 }
 
-void UIManager::setEntity(Entity *entity)
+void EditorManager::setEntity(Entity *entity)
 {
     m_pInspectorPanel->setEntity(entity);
     m_pHierarchyPanel->setEntity(entity);
@@ -678,7 +678,7 @@ void UIManager::setEntity(Entity *entity)
     }
 }
 
-void UIManager::drawEntityCreationMenu(WorldScene& scene, const glm::vec3& position)
+void EditorManager::drawEntityCreationMenu(WorldScene& scene, const glm::vec3& position)
 {
     Entity* created = nullptr;
     

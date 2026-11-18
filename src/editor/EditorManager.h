@@ -1,5 +1,5 @@
 //
-//  UIManager.hpp
+//  EditorManager.h
 //  Cucumber
 //
 //  Created by Fedor Artemenkov on 08.08.26.
@@ -34,11 +34,11 @@ struct LevelComponent;
 class LevelEditSession;
 class LevelEditController;
 
-class UIManager : public IViewProvider
+class EditorManager : public IViewProvider
 {
 public:
-    UIManager();
-    ~UIManager();
+    EditorManager();
+    ~EditorManager();
     
     void init(struct GLFWwindow* window);
     
@@ -86,4 +86,4 @@ private:
     std::unique_ptr<LevelEditController> m_levelEditController;
 };
 
-inline UIManager* g_UIManager;
+inline EditorManager* g_EditorManager;
