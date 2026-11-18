@@ -21,7 +21,7 @@
 #include "components/AudioComponent.h"
 #include "components/LightComponent.h"
 #include "components/MeshComponent.h"
-#include "components/MapComponent.h"
+#include "components/LevelComponent.h"
 #include "components/RigidbodyComponent.h"
 
 #include "assets/ModelLoader.h"
@@ -507,12 +507,12 @@ void SceneSerializer::DeserializeEntity(const nlohmann::json& entityJson, Entity
         {
             newComp = entity->addComponent<LightComponent>();
         }
-        else if (compName == "MapComponent")
+        else if (compName == "LevelComponent")
         {
             std::string path = compData.at("source_map");
             
-            newComp = entity->addComponent<MapComponent>();
-            auto meshComp = static_cast<MapComponent*>(newComp);
+            newComp = entity->addComponent<LevelComponent>();
+            auto meshComp = static_cast<LevelComponent*>(newComp);
             meshComp->load(compData);
             componentDataLoaded = true;
             meshComp->loadLevel(path);

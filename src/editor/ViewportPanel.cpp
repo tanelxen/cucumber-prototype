@@ -13,7 +13,7 @@
 #include "scene/Entity.h"
 
 #include "UIManager.h"
-#include "MapEditController.h"
+#include "LevelEditController.h"
 
 #include "editing/LevelEditSession.h"
 #include "editing/LevelEditOverlay.h"
@@ -31,8 +31,8 @@ namespace
 {
     LevelEditSession* ActiveEditSession(WorldScene& scene)
     {
-        auto* map = scene.getMap();
-        return g_UIManager && map ? g_UIManager->mapEditController().session(map) : nullptr;
+        auto* map = scene.getLevel();
+        return g_UIManager && map ? g_UIManager->levelEditController().session(map) : nullptr;
     }
 }
 
@@ -198,7 +198,7 @@ void ViewportPanel::updateLevelEdit(WorldScene& scene, LevelEditSession& edit, b
         const LevelEditInput::ShortcutResult shortcuts = LevelEditInput::HandleShortcuts(edit);
         if (shortcuts.saveRequested)
         {
-            if (auto* map = scene.getMap()) m_manager->mapEditController().save(map);
+            if (auto* map = scene.getLevel()) m_manager->levelEditController().save(map);
         }
     }
 }
@@ -248,7 +248,7 @@ void ViewportPanel::draw()
     EditorCamera& camera = m_viewport.camera();
 
     // --- Тулбар ---
-    switch (DrawViewportToolbar(m_viewport, m_manager->gridSize, scene->getMap() != nullptr,
+    switch (DrawViewportToolbar(m_viewport, m_manager->gridSize, scene->getLevel() != nullptr,
                                 m_focused, scene->isSimulationMode()))
     {
         case ToolbarAction::Stop:
@@ -258,7 +258,7 @@ void ViewportPanel::draw()
             break;
 
         case ToolbarAction::Play:
-            if (auto* map = scene->getMap()) m_manager->mapEditController().end(map);
+            if (auto* map = scene->getLevel()) m_manager->levelEditController().end(map);
 
             m_isPlayViewport = true;
             SceneManager::Get().startSimulation();

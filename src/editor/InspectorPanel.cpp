@@ -20,8 +20,8 @@
 #include "components/AudioComponent.h"
 #include "components/LightComponent.h"
 #include "components/MeshComponent.h"
-#include "components/MapComponent.h"
-#include "MapEditController.h"
+#include "components/LevelComponent.h"
+#include "LevelEditController.h"
 
 #include "scripting/ScriptRuntime.h"
 
@@ -213,7 +213,7 @@ void InspectorPanel::DrawNormalEntityComponents(Entity* entity)
         if (ImGui::MenuItem("Camera"))          { m_entity->addComponent<CameraComponent>(); }
         if (ImGui::MenuItem("Movement"))        { m_entity->addComponent<MovementComponent>(); }
         if (ImGui::MenuItem("Collision"))       { m_entity->addComponent<CollisionComponent>(); }
-        if (ImGui::MenuItem("World Static"))    { m_entity->addComponent<MapComponent>(); }
+        if (ImGui::MenuItem("Level"))           { m_entity->addComponent<LevelComponent>(); }
         
         if (ImGui::BeginMenu("Scripts"))
         {
@@ -252,9 +252,9 @@ void InspectorPanel::ProcessAssetInInspector(AssetDragPayload* data)
     }
     if (data->type == AssetType_Map)
     {
-        auto mapComponent = m_entity->addComponent<MapComponent>();
-        if (g_UIManager && !g_UIManager->mapEditController().isEditing(mapComponent))
-            g_UIManager->mapEditController().importAsset(mapComponent, data->path, true);
+        auto levelComponent = m_entity->addComponent<LevelComponent>();
+        if (g_UIManager && !g_UIManager->levelEditController().isEditing(levelComponent))
+            g_UIManager->levelEditController().importAsset(levelComponent, data->path, true);
     }
     else if (data->type == AssetType_Audio)
     {

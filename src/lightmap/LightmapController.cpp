@@ -8,7 +8,7 @@
 #include "LightmapBakeService.h"
 #include "LightmapCache.h"
 
-#include "level/MapMesh.h"
+#include "level/LevelMesh.h"
 
 #include <utility>
 
@@ -25,7 +25,7 @@ LightmapBakeSettings LightmapController::makeSettings() const
     return settings;
 }
 
-void LightmapController::attach(std::shared_ptr<MapMesh> mesh, std::filesystem::path cachePath, int dilationPasses)
+void LightmapController::attach(std::shared_ptr<LevelMesh> mesh, std::filesystem::path cachePath, int dilationPasses)
 {
     cancel();
 
@@ -92,7 +92,7 @@ bool LightmapController::startBake(std::vector<LightmapBakeLight> lights)
 
     const uint64_t lightsHash = LightmapCache::lightsHash(input.lights, input.settings);
     const std::weak_ptr<bool> alive = m_alive;
-    const std::weak_ptr<MapMesh> weakMesh = m_mesh;
+    const std::weak_ptr<LevelMesh> weakMesh = m_mesh;
 
     m_status = "Baking lightmap...";
     m_jobId = LightmapBakeService::Get().submit(std::move(input),
@@ -101,7 +101,7 @@ bool LightmapController::startBake(std::vector<LightmapBakeLight> lights)
         if (alive.expired()) return;   // контроллера уже нет
 
         m_jobId = 0;
-        const std::shared_ptr<MapMesh> mesh = weakMesh.lock();
+        const std::shared_ptr<LevelMesh> mesh = weakMesh.lock();
         if (!mesh || mesh != m_mesh) return;   // за время бейка карту пересобрали
 
         if (!ok)

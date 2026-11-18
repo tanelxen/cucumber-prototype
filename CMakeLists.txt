@@ -81,8 +81,8 @@ set(SRC_COMPONENTS
     src/components/MovementComponent.h
     src/components/CollisionComponent.cpp
     src/components/CollisionComponent.h
-    src/components/MapComponent.cpp
-    src/components/MapComponent.h
+    src/components/LevelComponent.cpp
+    src/components/LevelComponent.h
     src/components/RigidbodyComponent.cpp
     src/components/RigidbodyComponent.h
     src/components/LightComponent.cpp
@@ -156,8 +156,9 @@ set(SRC_LEVEL
     src/level/Brush.cpp
     src/level/Brush.h
     
-    src/level/MapMesh.cpp
-    src/level/MapMesh.h
+    src/level/ILevelMesh.h
+    src/level/LevelMesh.cpp
+    src/level/LevelMesh.h
 
     src/level/LevelCooker.cpp
     src/level/LevelCooker.h
@@ -165,7 +166,6 @@ set(SRC_LEVEL
     src/level/CookCommon.h
     
     src/level/GeometryRevision.h
-    src/level/ISurfaceGeometry.h
     src/level/MaterialTable.h
     
     src/level/LevelDocument.cpp
@@ -243,13 +243,13 @@ set(SRC_SCRIPTING
 )
 
 set(SRC_PHYSICS
-    src/physics/MapPhysicsBody.cpp
-    src/physics/MapPhysicsBody.h
     src/physics/PhysicsCommon.h
-    src/physics/PhysicsContactListener.cpp
-    src/physics/PhysicsContactListener.h
     src/physics/PhysicsSystem.cpp
     src/physics/PhysicsSystem.h
+    src/physics/PhysicsContactListener.cpp
+    src/physics/PhysicsContactListener.h
+    src/physics/LevelPhysicsBody.cpp
+    src/physics/LevelPhysicsBody.h
 )
 
 set(SRC_AUDIO
@@ -302,8 +302,8 @@ set(SRC_EDITOR
     src/editor/ViewportToolbar.cpp
     src/editor/ViewportToolbar.h
     
-    src/editor/MapEditController.cpp
-    src/editor/MapEditController.h
+    src/editor/LevelEditController.cpp
+    src/editor/LevelEditController.h
     src/editor/LevelFiles.cpp
     src/editor/LevelFiles.h
 

@@ -3,7 +3,7 @@
 //  Cucumber
 //
 
-#include "MapPhysicsBody.h"
+#include "LevelPhysicsBody.h"
 
 #include "PhysicsSystem.h"
 #include "components/Component.h"
@@ -18,7 +18,7 @@
 #include <iostream>
 #include <vector>
 
-void MapPhysicsBody::destroy()
+void LevelPhysicsBody::destroy()
 {
     if (m_bodyID.IsInvalid()) return;
 
@@ -28,7 +28,7 @@ void MapPhysicsBody::destroy()
     m_bodyID = JPH::BodyID();
 }
 
-bool MapPhysicsBody::rebuild(const LevelDocument& level, Entity* owner, Component* component)
+bool LevelPhysicsBody::rebuild(const LevelDocument& level, Entity* owner, Component* component)
 {
     destroy();
 

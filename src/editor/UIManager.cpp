@@ -27,7 +27,7 @@
 #include "EntityFactory.h"
 
 #include "editing/LevelEditOverlay.h"
-#include "MapEditController.h"
+#include "LevelEditController.h"
 
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include <imgui.h>
@@ -91,7 +91,7 @@ UIManager::UIManager()
     m_pTextureBrowserPanel->m_manager = this;
     m_panels.push_back(m_pTextureBrowserPanel);
 
-    m_mapEditController = std::make_unique<MapEditController>();
+    m_levelEditController = std::make_unique<LevelEditController>();
     
     g_UIManager = this;
     
@@ -100,14 +100,14 @@ UIManager::UIManager()
 
 UIManager::~UIManager()
 {
-    m_mapEditController->end();
+    m_levelEditController->end();
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
 }
 
-MapEditController& UIManager::mapEditController()
+LevelEditController& UIManager::levelEditController()
 {
-    return *m_mapEditController;
+    return *m_levelEditController;
 }
 
 void UIManager::update(float dt)
@@ -124,10 +124,10 @@ void UIManager::collectViews(WorldScene& scene, std::vector<ViewDesc>& out)
     EditorViewContext context;
     context.gridStep = gridSize;
     
-    auto* map = scene.getMap();
+    auto* map = scene.getLevel();
     
     // Каркас нужен панелям в режиме Wireframe и всем видам, пока идёт правка уровня
-    const bool editing = map && m_mapEditController->isEditing(map);
+    const bool editing = map && m_levelEditController->isEditing(map);
     const bool wantsWireframe = editing || std::any_of(m_viewportPanels.begin(), m_viewportPanels.end(),
                                                        [](ViewportPanel* panel) { return panel->viewport().shadeMode == ShadeMode::Wireframe; });
     if (wantsWireframe) context.wireframeLines = m_levelWireframe.sync(map);
@@ -143,9 +143,9 @@ void UIManager::collectViews(WorldScene& scene, std::vector<ViewDesc>& out)
                                            [](const ViewDesc& view) { return (view.flags & ViewFlag::EditOverlay) != 0; });
     if (!overlayWanted) return;
     
-    if (auto* map = scene.getMap())
+    if (auto* map = scene.getLevel())
     {
-        if (auto* edit = m_mapEditController->session(map)) DrawLevelEditOverlay(*edit);
+        if (auto* edit = m_levelEditController->session(map)) DrawLevelEditOverlay(*edit);
     }
 }
 

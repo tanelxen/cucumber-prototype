@@ -1,36 +1,30 @@
 //
-//  MapComponent.hpp
+//  LevelComponent.h
 //  Cucumber
 //
 //  Created by Fedor Artemenkov on 21.10.26.
-//
-//  Компонент сцены, держащий статический уровень. Сам он теперь только связывает части:
-//    LevelFiles          загрузка / сохранение / импорт .map          (trenchbroom/LevelFiles.h)
-//    MapMesh             запечённая геометрия для рендера             (trenchbroom/MapMesh.h)
-//    LightmapController  кэш лайтмапы, фоновый бейк                   (trenchbroom/LightmapController.h)
-//    CollectBakeLights   лампы сцены для бейка                        (trenchbroom/BakeLights.h)
-//    MapPhysicsBody      статическое тело в Jolt                      (trenchbroom/MapPhysicsBody.h)
 //
 
 #pragma once
 
 #include "Component.h"
-#include "level/ISurfaceGeometry.h"
+
 #include "lightmap/LightmapController.h"
-#include "physics/MapPhysicsBody.h"
+#include "physics/LevelPhysicsBody.h"
 #include "level/LevelDocument.h"
+#include "level/ILevelMesh.h"
 
 #include <filesystem>
 #include <memory>
 #include <string>
 
-class MapMesh;
+class LevelMesh;
 
-struct MapComponent : public Component
+struct LevelComponent : public Component
 {
-    ~MapComponent();
+    ~LevelComponent();
 
-    const std::string getTypeName() const override { return "MapComponent"; }
+    const std::string getTypeName() const override { return "LevelComponent"; }
 
     void save(nlohmann::json& j) const override;
     void load(const nlohmann::json& j) override;
@@ -54,8 +48,8 @@ struct MapComponent : public Component
     LevelDocument level;
 
     // Editor may temporarily provide alternate geometry without coupling this component to editor types.
-    const ISurfaceGeometry* renderGeometry() const;
-    void setEditorGeometry(const ISurfaceGeometry* geometry) { m_editorGeometry = geometry; }
+    const ILevelMesh* renderGeometry() const;
+    void setEditorGeometry(const ILevelMesh* geometry) { m_editorGeometry = geometry; }
     void markLevelDirty() { m_levelDirty = true; }
     bool isLevelDirty() const { return m_levelDirty; }
 
@@ -67,14 +61,14 @@ struct MapComponent : public Component
     std::string bakeStatus;
     LightmapController lightmap{bakeStatus};
 
-    std::shared_ptr<MapMesh> mesh;
+    std::shared_ptr<LevelMesh> mesh;
 
 private:
     bool rebuildMesh();
     std::filesystem::path lightmapCachePath() const;
 
-    MapPhysicsBody m_physics;
-    const ISurfaceGeometry* m_editorGeometry = nullptr;
+    LevelPhysicsBody m_physics;
+    const ILevelMesh* m_editorGeometry = nullptr;
 
     bool m_levelDirty = false;
 };

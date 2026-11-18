@@ -6,7 +6,7 @@
 //  Рёбра всех солидов документа собираются в ПОСТОЯННЫЙ набор линий OverlayRender (GPU-буфер) и перестраиваются
 //  только при смене ревизии карты (правка, undo / redo, загрузка), а не каждый кадр.
 //
-//  Редакторский код: в игре (standalone) не используется. Источник данных LevelDocument (MapComponent::level),
+//  Редакторский код: в игре (standalone) не используется. Источник данных LevelDocument,
 //  поэтому каркас работает и вне режима правки.
 //
 //  Использование: UIManager владеет экземпляром и раз в кадр, если есть панель в режиме Wireframe, вызывает sync();
@@ -21,7 +21,7 @@
 #include <vector>
 
 struct LevelDocument;
-struct MapComponent;
+struct LevelComponent;
 
 class LevelWireframe
 {
@@ -34,7 +34,7 @@ public:
 
     // Приводит набор линий в соответствие с картой (перестройка только при смене ревизии).
     // Возвращает id набора для ViewDesc::overlayLines, 0 если рисовать нечего (нет карты).
-    uint32_t sync(MapComponent* map);
+    uint32_t sync(LevelComponent* map);
 
     // Освобождает набор линий (GL-буфер)
     void release();

@@ -24,7 +24,7 @@ enum class ShadeMode
 struct EditorViewContext
 {
     uint32_t wireframeLines = 0;    // LevelWireframe::sync
-    float gridStep = 8.0f;          // шаг сетки документа (MapComponent::gridSize)
+    float gridStep = 8.0f;          // шаг сетки документа
 };
 
 class EditorViewport

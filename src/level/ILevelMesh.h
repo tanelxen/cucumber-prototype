@@ -19,10 +19,10 @@ struct Surface;
 struct Material;
 struct AABB;
 
-class ISurfaceGeometry
+class ILevelMesh
 {
 public:
-    virtual ~ISurfaceGeometry() = default;
+    virtual ~ILevelMesh() = default;
 
     virtual unsigned int vaoId() const = 0;
     virtual const std::vector<Surface>& surfaces() const = 0;

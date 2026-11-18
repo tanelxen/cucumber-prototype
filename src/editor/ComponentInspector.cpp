@@ -10,7 +10,7 @@
 #include "InspectorPanel.h"
 #include "AssetsPanel.h"
 #include "UIManager.h"
-#include "MapEditController.h"
+#include "LevelEditController.h"
 
 #include "core/ProjectManager.h"
 #include "scene/SceneManager.h"
@@ -25,7 +25,7 @@
 #include "components/AudioComponent.h"
 #include "components/LightComponent.h"
 #include "components/MeshComponent.h"
-#include "components/MapComponent.h"
+#include "components/LevelComponent.h"
 
 #include "renderer/Mesh.h"
 
@@ -339,7 +339,7 @@ static void DrawMeshComponent(MeshComponent* comp)
     }
 }
 
-static void DrawMapComponent(MapComponent* comp)
+static void DrawLevelComponent(LevelComponent* comp)
 {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Source");
@@ -364,29 +364,29 @@ static void DrawMapComponent(MapComponent* comp)
             ImGui::GetWindowDrawList()->AddRect(fieldMin, fieldMax, color, 0.0f, 0, 1.0f);
             
             if (payload->IsDelivery() && isModel && g_UIManager &&
-                !g_UIManager->mapEditController().isEditing(comp))
+                !g_UIManager->levelEditController().isEditing(comp))
             {
-                g_UIManager->mapEditController().importAsset(comp, info->path, true);
+                g_UIManager->levelEditController().importAsset(comp, info->path, true);
             }
         }
         ImGui::EndDragDropTarget();
     }
     ImGui::PopStyleColor();
     
-    if (g_UIManager && g_UIManager->mapEditController().isEditing(comp))
+    if (g_UIManager && g_UIManager->levelEditController().isEditing(comp))
     {
-        if (ImGui::Button("Done")) g_UIManager->mapEditController().end(comp);
+        if (ImGui::Button("Done")) g_UIManager->levelEditController().end(comp);
         ImGui::SameLine();
-        if (ImGui::Button("Save")) g_UIManager->mapEditController().save(comp);
-        if (g_UIManager->mapEditController().isDirty(comp)) ImGui::TextColored(ImVec4(1, 0.7f, 0.2f, 1), "Unsaved changes");
+        if (ImGui::Button("Save")) g_UIManager->levelEditController().save(comp);
+        if (g_UIManager->levelEditController().isDirty(comp)) ImGui::TextColored(ImVec4(1, 0.7f, 0.2f, 1), "Unsaved changes");
         return;   // Reload / Bake / Rebuild UVs в режиме правки недоступны
     }
-    if (ImGui::Button("Edit") && g_UIManager) g_UIManager->mapEditController().begin(comp);
+    if (ImGui::Button("Edit") && g_UIManager) g_UIManager->levelEditController().begin(comp);
     ImGui::SameLine();
     
     if (ImGui::Button("Reimport"))
     {
-        if (g_UIManager) g_UIManager->mapEditController().reimportSource(comp);
+        if (g_UIManager) g_UIManager->levelEditController().reimportSource(comp);
     }
     
     ImGui::SameLine();
@@ -701,9 +701,9 @@ void RegisterComponentsUI() {
         DrawMeshComponent(comp);
     });
     
-    inspector.Register<MapComponent>("World Static", [](Component* c, InspectorPanel* p) {
-        auto* comp = static_cast<MapComponent*>(c);
-        DrawMapComponent(comp);
+    inspector.Register<LevelComponent>("Level", [](Component* c, InspectorPanel* p) {
+        auto* comp = static_cast<LevelComponent*>(c);
+        DrawLevelComponent(comp);
     });
     
     inspector.Register<AnimatorComponent>("Animator", [](Component* c, InspectorPanel* p) {

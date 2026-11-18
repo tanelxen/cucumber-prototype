@@ -1,9 +1,8 @@
 //
-//  MapPhysicsBody.h
+//  LevelPhysicsBody.h
 //  Cucumber
 //
 //  Статическое физическое тело уровня в Jolt: составная форма из выпуклых оболочек солидов.
-//  Вынесено из MapComponent: тело знает про Jolt, а компонент нет.
 //
 
 #pragma once
@@ -17,15 +16,15 @@
 class Entity;
 class Component;
 
-class MapPhysicsBody
+class LevelPhysicsBody
 {
 public:
-    MapPhysicsBody() = default;
-    ~MapPhysicsBody() { destroy(); }
+    LevelPhysicsBody() = default;
+    ~LevelPhysicsBody() { destroy(); }
 
     // Адрес m_userData отдаётся в Jolt, поэтому объект нельзя ни копировать, ни переносить
-    MapPhysicsBody(const MapPhysicsBody&) = delete;
-    MapPhysicsBody& operator=(const MapPhysicsBody&) = delete;
+    LevelPhysicsBody(const LevelPhysicsBody&) = delete;
+    LevelPhysicsBody& operator=(const LevelPhysicsBody&) = delete;
 
     // Пересоздаёт тело по документу. Пустой уровень: тела нет, результат true.
     // owner и component попадают в PhysicsUserData (для попаданий лучей и контактов).

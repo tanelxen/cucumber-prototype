@@ -1,32 +1,32 @@
 //
-//  TrenchBroomMapComponent.cpp
+//  LevelComponent.cpp
 //  Cucumber
 //
 //  Created by Fedor Artemenkov on 21.10.26.
 //
 
-#include "MapComponent.h"
+#include "LevelComponent.h"
 #include "scene/Entity.h"
 #include "core/ProjectManager.h"
 #include "scene/World.h"
 
 #include "lightmap/BakeLights.h"
-#include "level/MapMesh.h"
+#include "level/LevelMesh.h"
 #include "level/LevelDocumentIO.h"
 
 #include <string_view>
 
-MapComponent::~MapComponent() = default;   // тело физики и состояние правки освобождают свои деструкторы
+LevelComponent::~LevelComponent() = default;   // тело физики и состояние правки освобождают свои деструкторы
 
 // --- Сериализация компонента ---
 
-void MapComponent::save(nlohmann::json& j) const
+void LevelComponent::save(nlohmann::json& j) const
 {
     j["source_map"] = path;
     j["lightmap_texels_per_unit"] = lightmapTexelsPerUnit;
 }
 
-void MapComponent::load(const nlohmann::json& j)
+void LevelComponent::load(const nlohmann::json& j)
 {
     if (j.contains("source_map"))
     {
@@ -40,7 +40,7 @@ void MapComponent::load(const nlohmann::json& j)
 
 // --- Файлы ---
 
-bool MapComponent::loadLevel(const std::filesystem::path& filepath)
+bool LevelComponent::loadLevel(const std::filesystem::path& filepath)
 {
     LevelDocument loaded;
     std::string error;
@@ -58,7 +58,7 @@ bool MapComponent::loadLevel(const std::filesystem::path& filepath)
     return true;
 }
 
-bool MapComponent::saveLevel()
+bool LevelComponent::saveLevel()
 {
     constexpr std::string_view extension = ".cmap.json";
     if (path.size() < extension.size() ||
@@ -80,19 +80,19 @@ bool MapComponent::saveLevel()
     return true;
 }
 
-std::filesystem::path MapComponent::lightmapCachePath() const
+std::filesystem::path LevelComponent::lightmapCachePath() const
 {
     return ProjectManager::Get().assetsPath() / (path + ".lightmap");
 }
 
 // --- Меш, физика, лайтмапа ---
 
-bool MapComponent::rebuildFromDocument()
+bool LevelComponent::rebuildFromDocument()
 {
     return rebuildMesh() && m_physics.rebuild(level, owner, this);
 }
 
-bool MapComponent::rebuildMesh()
+bool LevelComponent::rebuildMesh()
 {
     if (level.solids.empty())
     {
@@ -101,7 +101,7 @@ bool MapComponent::rebuildMesh()
         return true;
     }
 
-    auto newMesh = std::make_shared<MapMesh>();
+    auto newMesh = std::make_shared<LevelMesh>();
     LightmapUnwrapSettings unwrap;
     unwrap.texelsPerUnit = lightmapTexelsPerUnit;
     if (!newMesh->buildFromLevel(level, unwrap)) { bakeStatus = "Map mesh build failed"; return false; }
@@ -112,7 +112,7 @@ bool MapComponent::rebuildMesh()
     return true;
 }
 
-bool MapComponent::rebuildLightmapUVs()
+bool LevelComponent::rebuildLightmapUVs()
 {
     if (level.solids.empty()) { bakeStatus = "Cannot rebuild lightmap UVs: no level is loaded"; return false; }
     if (!rebuildFromDocument()) return false;
@@ -121,7 +121,7 @@ bool MapComponent::rebuildLightmapUVs()
     return true;
 }
 
-bool MapComponent::bakeLighting()
+bool LevelComponent::bakeLighting()
 {
     if (!mesh || !owner || !owner->scene)
     {
@@ -132,14 +132,14 @@ bool MapComponent::bakeLighting()
     return lightmap.startBake(CollectBakeLights(*owner->scene));
 }
 
-bool MapComponent::isLightmapOutdated() const
+bool LevelComponent::isLightmapOutdated() const
 {
     // FIXME: надо кешировать
     if (!mesh || !owner || !owner->scene) return false;
     return lightmap.isOutdated(CollectBakeLights(*owner->scene));
 }
 
-const ISurfaceGeometry* MapComponent::renderGeometry() const
+const ILevelMesh* LevelComponent::renderGeometry() const
 {
     return m_editorGeometry ? m_editorGeometry : mesh.get();
 }

@@ -30,7 +30,7 @@
 #include "renderer/Mesh.h"
 #include "renderer/RenderDevice.h"
 
-#include "level/ISurfaceGeometry.h"
+#include "level/ILevelMesh.h"
 #include "level/MaterialTable.h"
 #include "level/LevelDocument.h"
 
@@ -39,7 +39,7 @@ class VertexArray;
 class VertexBuffer;
 class IndexBuffer;
 
-class LevelEditMesh final : public ISurfaceGeometry
+class LevelEditMesh final : public ILevelMesh
 {
 public:
     LevelEditMesh();

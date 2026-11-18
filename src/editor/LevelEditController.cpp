@@ -5,23 +5,23 @@
 //  Created by Fedor Artemenkov on 17.11.26.
 //
 
-#include "MapEditController.h"
+#include "LevelEditController.h"
 
-#include "components/MapComponent.h"
+#include "components/LevelComponent.h"
 #include "editing/LevelEditSession.h"
 #include "editing/LevelEditState.h"
 #include "scene/Entity.h"
 #include "scene/World.h"
 #include "LevelFiles.h"
 
-MapEditController::MapEditController() = default;
+LevelEditController::LevelEditController() = default;
 
-MapEditController::~MapEditController()
+LevelEditController::~LevelEditController()
 {
     end();
 }
 
-bool MapEditController::begin(MapComponent* map)
+bool LevelEditController::begin(LevelComponent* map)
 {
     if (!map) return false;
     if (isEditing(map)) return true;
@@ -33,7 +33,7 @@ bool MapEditController::begin(MapComponent* map)
         return false;
     }
     if (map->owner && map->owner->scene && map->owner->scene->isSimulationMode()) return false;
-    if (map->path == MapComponent::kNoMap)
+    if (map->path == LevelComponent::kNoMap)
     {
         const auto path = LevelFiles::NextUntitledPath();
         std::string error;
@@ -51,11 +51,11 @@ bool MapEditController::begin(MapComponent* map)
     return true;
 }
 
-void MapEditController::end(MapComponent* map)
+void LevelEditController::end(LevelComponent* map)
 {
     if (!m_edit || (map && &m_edit->map() != map)) return;
 
-    MapComponent& editedMap = m_edit->map();
+    LevelComponent& editedMap = m_edit->map();
     if (m_edit->session().history().isDirty()) editedMap.markLevelDirty();
     const bool geometryChanged = m_edit->changed();
     editedMap.setEditorGeometry(nullptr);
@@ -65,30 +65,30 @@ void MapEditController::end(MapComponent* map)
     if (geometryChanged) editedMap.rebuildFromDocument();
 }
 
-bool MapEditController::isEditing(const MapComponent* map) const
+bool LevelEditController::isEditing(const LevelComponent* map) const
 {
     return m_edit && &m_edit->map() == map;
 }
 
-bool MapEditController::isDirty(const MapComponent* map) const
+bool LevelEditController::isDirty(const LevelComponent* map) const
 {
     return map && (map->isLevelDirty() ||
                    (isEditing(map) && m_edit->session().history().isDirty()));
 }
 
-LevelEditSession* MapEditController::session(MapComponent* map) const
+LevelEditSession* LevelEditController::session(LevelComponent* map) const
 {
     return isEditing(map) ? &m_edit->session() : nullptr;
 }
 
-bool MapEditController::save(MapComponent* map)
+bool LevelEditController::save(LevelComponent* map)
 {
     if (!map || !map->saveLevel()) return false;
     if (isEditing(map)) m_edit->session().history().markSaved();
     return true;
 }
 
-bool MapEditController::importAsset(MapComponent* map, const std::filesystem::path& source, bool overwrite)
+bool LevelEditController::importAsset(LevelComponent* map, const std::filesystem::path& source, bool overwrite)
 {
     if (!map || isEditing(map)) return false;
     std::filesystem::path levelPath;
@@ -101,7 +101,7 @@ bool MapEditController::importAsset(MapComponent* map, const std::filesystem::pa
     return map->loadLevel(levelPath);
 }
 
-bool MapEditController::reimportSource(MapComponent* map)
+bool LevelEditController::reimportSource(LevelComponent* map)
 {
     if (!map) return false;
     if (map->level.sourceMap.empty())

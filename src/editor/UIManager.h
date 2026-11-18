@@ -30,9 +30,9 @@ struct ViewDesc;
 
 class Material;
 class Entity;
-struct MapComponent;
+struct LevelComponent;
 class LevelEditSession;
-class MapEditController;
+class LevelEditController;
 
 class UIManager : public IViewProvider
 {
@@ -45,7 +45,7 @@ public:
     void setEntity(Entity* entity);
     void setMaterial(Material* material);
     void drawEntityCreationMenu(WorldScene& scene, const glm::vec3& position);
-    MapEditController& mapEditController();
+    LevelEditController& levelEditController();
     
     void showTextureBrowser();
     
@@ -83,7 +83,7 @@ private:
     std::string m_projectError;
     
     LevelWireframe m_levelWireframe;
-    std::unique_ptr<MapEditController> m_mapEditController;
+    std::unique_ptr<LevelEditController> m_levelEditController;
 };
 
 inline UIManager* g_UIManager;

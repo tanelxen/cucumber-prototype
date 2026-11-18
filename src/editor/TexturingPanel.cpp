@@ -5,11 +5,11 @@
 
 #include "TexturingPanel.h"
 
-#include "components/MapComponent.h"
+#include "components/LevelComponent.h"
 #include "scene/SceneManager.h"
 #include "TextureLibrary.h"
 #include "UIManager.h"
-#include "MapEditController.h"
+#include "LevelEditController.h"
 #include "scene/World.h"
 
 #include <imgui.h>
@@ -44,14 +44,14 @@ void TexturingPanel::draw()
     }
 
     auto* scene = SceneManager::Get().getActiveScene();
-    MapComponent* map = scene ? scene->getMap() : nullptr;
+    LevelComponent* map = scene ? scene->getLevel() : nullptr;
     LevelEditSession* session = g_UIManager && map
-        ? g_UIManager->mapEditController().session(map)
+        ? g_UIManager->levelEditController().session(map)
         : nullptr;
 
     if (!session)
     {
-        ImGui::TextWrapped("Texturing is available in geometry edit mode: select the MapComponent and press Edit.");
+        ImGui::TextWrapped("Texturing is available in geometry edit mode: select the LevelComponent and press Edit.");
         ImGui::End();
         return;
     }

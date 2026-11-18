@@ -10,7 +10,7 @@
 //  (SceneExtractor).
 //
 
-#include "MapMesh.h"
+#include "LevelMesh.h"
 
 #include "renderer/GLState.h"
 #include "renderer/IndexBuffer.h"
@@ -28,9 +28,9 @@
 #include <iostream>
 #include <string>
 
-MapMesh::MapMesh() = default;
+LevelMesh::LevelMesh() = default;
 
-MapMesh::~MapMesh()
+LevelMesh::~LevelMesh()
 {
     if (m_lightmapTexture != 0)
     {
@@ -39,12 +39,12 @@ MapMesh::~MapMesh()
     }
 }
 
-unsigned int MapMesh::vaoId() const
+unsigned int LevelMesh::vaoId() const
 {
     return m_vao ? m_vao->getID() : 0;
 }
 
-bool MapMesh::buildFrom(const CookFunction& cook)
+bool LevelMesh::buildFrom(const CookFunction& cook)
 {
     m_vao.reset();
     m_posBuffer.reset();
@@ -143,7 +143,7 @@ bool MapMesh::buildFrom(const CookFunction& cook)
     return true;
 }
 
-void MapMesh::uploadLightmapTexture(const uint16_t* halfRgb)
+void LevelMesh::uploadLightmapTexture(const uint16_t* halfRgb)
 {
     const GLuint previousTexture = m_lightmapTexture;
     
@@ -178,7 +178,7 @@ void MapMesh::uploadLightmapTexture(const uint16_t* halfRgb)
     GLState::invalidate();
 }
 
-bool MapMesh::updateLightmapTexture(const std::vector<uint16_t>& halfRgb, std::string& error)
+bool LevelMesh::updateLightmapTexture(const std::vector<uint16_t>& halfRgb, std::string& error)
 {
     if (m_lightmapAtlasSize <= 0)
     {
@@ -203,7 +203,7 @@ bool MapMesh::updateLightmapTexture(const std::vector<uint16_t>& halfRgb, std::s
     return true;
 }
 
-bool MapMesh::buildFromLevel(const LevelDocument& level, const LightmapUnwrapSettings& settings)
+bool LevelMesh::buildFromLevel(const LevelDocument& level, const LightmapUnwrapSettings& settings)
 {
     return buildFrom([&](const LevelCooker::TextureDimensionsResolver& resolve,
                                          MapMeshBuildResult& out, std::string& error)

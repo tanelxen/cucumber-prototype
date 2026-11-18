@@ -17,10 +17,10 @@
 #include "components/AnimatorComponent.h"
 #include "components/LightComponent.h"
 #include "components/MeshComponent.h"
-#include "components/MapComponent.h"
+#include "components/LevelComponent.h"
 #include "components/RigidbodyComponent.h"
 
-#include "level/MapMesh.h"
+#include "level/LevelMesh.h"
 
 #include "physics/PhysicsCommon.h"
 #include "physics/PhysicsSystem.h"
@@ -168,9 +168,9 @@ void WorldScene::registerComponent(Component *component)
     
     m_allComponents.push_back(component);
     
-    if (auto* map = dynamic_cast<MapComponent*>(component))
+    if (auto* map = dynamic_cast<LevelComponent*>(component))
     {
-        m_map = map;
+        m_level = map;
     }
 }
 
@@ -199,9 +199,9 @@ void WorldScene::unregisterComponent(Component *component)
 //        m_bsp = nullptr;
 //    }
     
-    if (auto* map = dynamic_cast<MapComponent*>(component))
+    if (auto* map = dynamic_cast<LevelComponent*>(component))
     {
-        m_map = nullptr;
+        m_level = nullptr;
     }
 }
 

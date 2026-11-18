@@ -11,11 +11,11 @@
 #include "components/MeshComponent.h"
 #include "components/AnimatorComponent.h"
 #include "components/LightComponent.h"
-#include "components/MapComponent.h"
+#include "components/LevelComponent.h"
 
 #include "renderer/Mesh.h"
 #include "renderer/RenderScene.h"
-#include "level/ISurfaceGeometry.h"
+#include "level/ILevelMesh.h"
 
 #include <cstdint>
 #include <type_traits>
@@ -29,21 +29,21 @@ static auto RawPtr(const P& p)
 }
 
 // Каждая поверхность карты — отдельный статический объект со своим AABB
-static void AddMapSurfaces(const ISurfaceGeometry& map, RenderScene& out)
+static void AddLevelSurfaces(const ILevelMesh& mesh, RenderScene& out)
 {
-    const unsigned int vao = map.vaoId();
+    const unsigned int vao = mesh.vaoId();
     if (vao == 0) return;
 
-    const auto& surfaces = map.surfaces();
-    const auto& bounds = map.surfaceBounds();
+    const auto& surfaces = mesh.surfaces();
+    const auto& bounds = mesh.surfaceBounds();
 
     for (uint32_t i = 0; i < surfaces.size(); ++i)
     {
         RenderObject object;
-        object.geometry = { vao, &surfaces, &map.materials(), i, 1 };
+        object.geometry = { vao, &surfaces, &mesh.materials(), i, 1 };
         object.bounds = bounds[i];
         object.layer = RenderLayers::Static;
-        object.lightMap = map.lightmapTexture();
+        object.lightMap = mesh.lightmapTexture();
         out.addStatic(object);
     }
 }
@@ -53,14 +53,14 @@ void ExtractRenderScene(WorldScene& world, RenderScene& out)
     out.beginFrame();
 
     // --- Статика: карта. Перестраиваем только при смене ревизии (загрузка / reload) ---
-    const ISurfaceGeometry* geometry = nullptr;
-    if (auto* mapComponent = world.getMap()) geometry = mapComponent->renderGeometry();
+    const ILevelMesh* geometry = nullptr;
+    if (auto* levelComponent = world.getLevel()) geometry = levelComponent->renderGeometry();
     
     const uint64_t staticKey = geometry ? geometry->getRevision() : 0;
     if (staticKey != out.staticKey())
     {
         out.resetStatic(staticKey);
-        if (geometry) AddMapSurfaces(*geometry, out);
+        if (geometry) AddLevelSurfaces(*geometry, out);
         out.finalizeStatic();
     }
 

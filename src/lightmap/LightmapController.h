@@ -3,9 +3,7 @@
 //  Cucumber
 //
 //  Жизненный цикл лайтмапы одной карты: загрузка кэша с диска, фоновый бейк, сохранение результата,
-//  определение "устарела ли лайтмапа". Вынесен из MapComponent, чтобы компонент не разрастался.
-//
-//  Статус пишется прямо в переданную строку (MapComponent::bakeStatus), поэтому Inspector менять не нужно.
+//  определение "устарела ли лайтмапа".
 //
 
 #pragma once
@@ -18,7 +16,7 @@
 #include <string>
 #include <vector>
 
-class MapMesh;
+class LevelMesh;
 
 class LightmapController
 {
@@ -30,7 +28,7 @@ public:
     LightmapController& operator=(const LightmapController&) = delete;
 
     // Вызывать после каждой (пере)сборки меша карты. Отменяет бейк предыдущего меша и пробует загрузить кэш.
-    void attach(std::shared_ptr<MapMesh> mesh, std::filesystem::path cachePath, int dilationPasses);
+    void attach(std::shared_ptr<LevelMesh> mesh, std::filesystem::path cachePath, int dilationPasses);
 
     // Запускает фоновый бейк и сразу возвращается. false — если запускать нечего/нечем (причина в статусе).
     bool startBake(std::vector<LightmapBakeLight> lights);
@@ -46,7 +44,7 @@ private:
     LightmapBakeSettings makeSettings() const;
 
     std::string& m_status;
-    std::shared_ptr<MapMesh> m_mesh;
+    std::shared_ptr<LevelMesh> m_mesh;
     std::filesystem::path m_cachePath;
     int m_dilationPasses = 2;
 

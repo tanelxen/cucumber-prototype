@@ -5,9 +5,9 @@
 
 #include "TextureBrowserPanel.h"
 
-#include "components/MapComponent.h"
+#include "components/LevelComponent.h"
 #include "UIManager.h"
-#include "MapEditController.h"
+#include "LevelEditController.h"
 #include "scene/SceneManager.h"
 #include "TextureLibrary.h"
 #include "scene/World.h"
@@ -237,9 +237,9 @@ void TextureBrowserPanel::draw()
     TextureLibrary& library = TextureLibrary::Get();
 
     auto* scene = SceneManager::Get().getActiveScene();
-    MapComponent* map = scene ? scene->getMap() : nullptr;
+    LevelComponent* map = scene ? scene->getLevel() : nullptr;
     LevelEditSession* session = g_UIManager && map
-        ? g_UIManager->mapEditController().session(map)
+        ? g_UIManager->levelEditController().session(map)
         : nullptr;
 
     // ---- Что сейчас можно текстурировать ----

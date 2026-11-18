@@ -29,11 +29,11 @@ class IndexBuffer;
 
 struct LevelDocument;
 
-class MapMesh : public ISurfaceGeometry
+class LevelMesh : public ISurfaceGeometry
 {
 public:
-    MapMesh();
-    ~MapMesh() override;
+    LevelMesh();
+    ~LevelMesh() override;
     
     bool buildFromLevel(const LevelDocument& level, const LightmapUnwrapSettings& unwrapSettings = {});
 //    bool buildFromMapAsset(const MapAsset& mapData, const LightmapUnwrapSettings& unwrapSettings = {});

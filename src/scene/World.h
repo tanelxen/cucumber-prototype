@@ -23,7 +23,7 @@ class Entity;
 class Component;
 class CollisionComponent;
 class CameraComponent;
-class MapComponent;
+class LevelComponent;
 
 enum class SceneType
 {
@@ -80,7 +80,7 @@ public:
     std::vector<CameraComponent*> getCameraComponents() { return m_cameras.all(); }
     bool hasActiveSceneCamera() const { return m_isSimulationMode && m_cameras.hasActive(); }
     
-    MapComponent* getMap() const { return m_map; }
+    LevelComponent* getLevel() const { return m_level; }
     
 private:
     std::vector<Component*> m_globalUpdatables;
@@ -97,7 +97,7 @@ private:
     
     bool m_isSimulationMode = false;
     
-    MapComponent* m_map = nullptr;
+    LevelComponent* m_level = nullptr;
     
     CameraManager m_cameras;
 };
