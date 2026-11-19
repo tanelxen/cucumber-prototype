@@ -15,7 +15,6 @@
 #include "InspectorPanel.h"
 #include "AssetsPanel.h"
 #include "HierarchyPanel.h"
-#include "TexturingPanel.h"
 #include "TextureBrowserPanel.h"
 
 #include "scene/SceneManager.h"
@@ -149,10 +148,6 @@ EditorManager::EditorManager()
     m_pAssetsPanel = new AssetsPanel();
     m_pAssetsPanel->m_manager = this;
     m_panels.push_back(m_pAssetsPanel);
-    
-    m_pTexturingPanel = new TexturingPanel("Texturing");
-    m_pTexturingPanel->m_manager = this;
-    m_panels.push_back(m_pTexturingPanel);
     
     m_pTextureBrowserPanel = new TextureBrowserPanel("Textures");
     m_pTextureBrowserPanel->m_manager = this;

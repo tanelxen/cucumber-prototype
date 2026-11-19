@@ -9,6 +9,7 @@
 
 #include "EditorPanel.h"
 #include "AssetsPanel.h"
+#include "TexturingInspector.h"
 
 class Entity;
 struct ImVec2;
@@ -27,6 +28,7 @@ public:
 private:
     Entity* m_entity = nullptr;
     bool m_levelSelected = false;
+    TexturingInspector m_texturingInspector;
     
     void DrawInspector(Entity* selectedEntity);
     void DrawNormalEntityComponents(Entity* entity);

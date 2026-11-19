@@ -280,8 +280,8 @@ set(SRC_EDITOR
     src/editor/TextureBrowserPanel.h
     src/editor/TextureLibrary.cpp
     src/editor/TextureLibrary.h
-    src/editor/TexturingPanel.cpp
-    src/editor/TexturingPanel.h
+    src/editor/TexturingInspector.cpp
+    src/editor/TexturingInspector.h
     
     src/editor/EntityFactory.cpp
     src/editor/EntityFactory.h

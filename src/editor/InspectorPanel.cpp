@@ -9,6 +9,7 @@
 #include "ComponentInspector.h"
 #include "AssetsPanel.h"
 #include "EditorManager.h"
+#include "TexturingInspector.h"
 
 #include "scene/Entity.h"
 #include "scene/World.h"
@@ -79,11 +80,20 @@ void InspectorPanel::draw()
                 DrawLevelInspector(level);
             }
         }
-        ImGui::End();
-        return;
     }
-    
-    DrawInspector(m_entity);
+    else
+    {
+        DrawInspector(m_entity);
+    }
+
+    if (activeScene && !activeScene->isPrefabContext() && activeScene->getLevel() && g_EditorManager)
+    {
+        if (LevelEditSession* session = g_EditorManager->levelEditController().session(activeScene->getLevel()))
+        {
+            ImGui::Separator();
+            m_texturingInspector.draw(*session, *g_EditorManager);
+        }
+    }
     
     ImGui::End();
 }
