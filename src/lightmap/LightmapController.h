@@ -33,6 +33,7 @@ public:
     // Запускает фоновый бейк и сразу возвращается. false — если запускать нечего/нечем (причина в статусе).
     bool startBake(std::vector<LightmapBakeLight> lights);
     void cancel();
+    bool removeCache();
 
     bool isBaking() const;
     float progress() const;

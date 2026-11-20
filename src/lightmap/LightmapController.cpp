@@ -144,6 +144,33 @@ void LightmapController::cancel()
     }
 }
 
+bool LightmapController::removeCache()
+{
+    if (isBaking())
+    {
+        m_status = "Cannot remove lightmap while baking";
+        return false;
+    }
+    if (m_cachePath.empty())
+    {
+        m_status = "Save the scene package before removing its lightmap";
+        return false;
+    }
+
+    std::error_code error;
+    std::filesystem::remove(m_cachePath, error);
+    if (error)
+    {
+        m_status = "Cannot remove lightmap cache: " + error.message();
+        return false;
+    }
+
+    m_bakedLightsHash = 0;
+    if (m_mesh) m_mesh->clearLightmapTexture();
+    m_status = "Lightmap removed";
+    return true;
+}
+
 bool LightmapController::isBaking() const
 {
     return m_jobId != 0 && LightmapBakeService::Get().isActive(m_jobId);

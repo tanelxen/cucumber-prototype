@@ -341,55 +341,72 @@ static void DrawMeshComponent(MeshComponent* comp)
 
 void DrawLevelInspector(Level* comp)
 {
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Source");
-    ImGui::SameLine();
-    
-    char pathBuffer[256];
-    std::snprintf(pathBuffer, sizeof(pathBuffer), "%s", comp->document.sourceMap.c_str());
-    ImGui::InputText("##Path", pathBuffer, sizeof(pathBuffer), ImGuiInputTextFlags_ReadOnly);
-    
-    ImGui::PushStyleColor(ImGuiCol_DragDropTarget, IM_COL32(0, 0, 0, 0));
-    if (ImGui::BeginDragDropTarget())
+    bool isEditing = g_EditorManager && g_EditorManager->levelEditController().isEditing(comp);
+    const bool isBaking = comp->isBaking();
+
+    if (isEditing)
     {
-        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_ITEM", ImGuiDragDropFlags_AcceptBeforeDelivery))
+        if (ImGui::Button("Done") && g_EditorManager)
         {
-            AssetDragPayload* info = static_cast<AssetDragPayload*>(payload->Data);
-            
-            const bool isModel = info->type == AssetType_Map;
-            
-            const ImVec2 fieldMin = ImGui::GetItemRectMin();
-            const ImVec2 fieldMax = ImGui::GetItemRectMax();
-            const ImU32 color = isModel ? IM_COL32(80, 190, 110, 230) : IM_COL32(220, 100, 70, 230);
-            ImGui::GetWindowDrawList()->AddRect(fieldMin, fieldMax, color, 0.0f, 0, 1.0f);
-            
-            if (payload->IsDelivery() && isModel && g_EditorManager &&
-                !g_EditorManager->levelEditController().isEditing(comp))
+            auto& controller = g_EditorManager->levelEditController();
+            if (controller.save(comp))
             {
-                g_EditorManager->levelEditController().importAsset(comp, info->path);
+                controller.end(comp);
+                isEditing = false;
             }
         }
-        ImGui::EndDragDropTarget();
+        if (isEditing && g_EditorManager->levelEditController().isDirty(comp))
+            ImGui::TextColored(ImVec4(1, 0.7f, 0.2f, 1), "Unsaved changes");
+        if (isEditing && !comp->bakeStatus.empty() && comp->bakeStatus != "Editing geometry")
+            ImGui::TextWrapped("%s", comp->bakeStatus.c_str());
+        ImGui::Separator();
     }
-    ImGui::PopStyleColor();
-    
-    if (g_EditorManager && g_EditorManager->levelEditController().isEditing(comp))
+    else
     {
-        if (ImGui::Button("Done")) g_EditorManager->levelEditController().end(comp);
-        ImGui::SameLine();
-        if (ImGui::Button("Save")) g_EditorManager->levelEditController().save(comp);
-        if (g_EditorManager->levelEditController().isDirty(comp)) ImGui::TextColored(ImVec4(1, 0.7f, 0.2f, 1), "Unsaved changes");
-        return;   // Reload / Bake / Rebuild UVs в режиме правки недоступны
+        if (ImGui::Button("Edit") && g_EditorManager)
+        {
+            g_EditorManager->levelEditController().begin(comp);
+            isEditing = g_EditorManager->levelEditController().isEditing(comp);
+        }
+        ImGui::Separator();
+
+        if (!isEditing && ImGui::CollapsingHeader("TrenchBroom Import", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted("Source");
+            ImGui::SameLine();
+
+            char pathBuffer[256];
+            std::snprintf(pathBuffer, sizeof(pathBuffer), "%s", comp->document.sourceMap.c_str());
+            ImGui::InputText("##Path", pathBuffer, sizeof(pathBuffer), ImGuiInputTextFlags_ReadOnly);
+
+            ImGui::PushStyleColor(ImGuiCol_DragDropTarget, IM_COL32(0, 0, 0, 0));
+            if (ImGui::BeginDragDropTarget())
+            {
+                if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_ITEM", ImGuiDragDropFlags_AcceptBeforeDelivery))
+                {
+                    AssetDragPayload* info = static_cast<AssetDragPayload*>(payload->Data);
+                    const bool isMap = info->type == AssetType_Map;
+                    const ImVec2 fieldMin = ImGui::GetItemRectMin();
+                    const ImVec2 fieldMax = ImGui::GetItemRectMax();
+                    const ImU32 color = isMap ? IM_COL32(80, 190, 110, 230) : IM_COL32(220, 100, 70, 230);
+                    ImGui::GetWindowDrawList()->AddRect(fieldMin, fieldMax, color, 0.0f, 0, 1.0f);
+
+                    if (payload->IsDelivery() && isMap && g_EditorManager && !isBaking)
+                        g_EditorManager->levelEditController().importAsset(comp, info->path);
+                }
+                ImGui::EndDragDropTarget();
+            }
+            ImGui::PopStyleColor();
+
+            ImGui::BeginDisabled(comp->document.sourceMap.empty() || isBaking);
+            if (ImGui::Button("Reimport") && g_EditorManager)
+                g_EditorManager->levelEditController().reimportSource(comp);
+            ImGui::EndDisabled();
+        }
     }
-    if (ImGui::Button("Edit") && g_EditorManager) g_EditorManager->levelEditController().begin(comp);
-    ImGui::SameLine();
-    
-    if (ImGui::Button("Reimport"))
-    {
-        if (g_EditorManager) g_EditorManager->levelEditController().reimportSource(comp);
-    }
-    
-    ImGui::SameLine();
+
+    if (isEditing) return;
 
     if (g_EditorManager && g_EditorManager->levelEditController().isDirty(comp))
     {
@@ -398,36 +415,56 @@ void DrawLevelInspector(Level* comp)
         ImGui::TextColored(ImVec4(1, 0.7f, 0.2f, 1), "Unsaved changes");
     }
 
-    if (comp->isBaking())
+    if (ImGui::CollapsingHeader("Lightmap Baking", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::ProgressBar(comp->bakeProgress());
-        if (ImGui::Button("Cancel")) comp->cancelBake();
-    }
-    else if (ImGui::Button("Bake lighting"))
-    {
-        comp->bakeLighting();
-    }
-    
-    if (comp->isLightmapOutdated())
-    {
-        ImGui::TextColored(ImVec4(1, 0.7f, 0.2f, 1), "Lightmap is outdated");
-    }
-    
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Lightmap density");
-    ImGui::SameLine();
-    if (ImGui::DragFloat("##lightmap_density", &comp->lightmapTexelsPerUnit, 0.01f, 0.01f, 16.0f, "%.4f"))
-        comp->markDirty();
-    ImGui::TextDisabled("Rebuild UVs after changing this value.");
-    
-    if (ImGui::Button("Rebuild Lightmap UVs"))
-    {
-        comp->rebuildLightmapUVs();
-    }
-    
-    if (!comp->bakeStatus.empty())
-    {
-        ImGui::TextUnformatted(comp->bakeStatus.c_str());
+        if (isBaking)
+        {
+            ImGui::ProgressBar(comp->bakeProgress());
+            if (ImGui::Button("Cancel bake")) comp->cancelBake();
+        }
+        else if (ImGui::Button("Bake lighting"))
+        {
+            comp->bakeLighting();
+        }
+
+        if (comp->isLightmapOutdated())
+            ImGui::TextColored(ImVec4(1, 0.7f, 0.2f, 1), "Lightmap is outdated");
+
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("Lightmap density");
+        ImGui::SameLine();
+        if (ImGui::DragFloat("##lightmap_density", &comp->lightmapTexelsPerUnit, 0.01f, 0.01f, 16.0f, "%.4f"))
+            comp->markDirty();
+        ImGui::TextDisabled("Rebuild UVs after changing this value.");
+
+        ImGui::BeginDisabled(isBaking || comp->document.solids.empty());
+        if (ImGui::Button("Rebuild Lightmap UVs"))
+            comp->rebuildLightmapUVs();
+        ImGui::EndDisabled();
+
+        WorldScene* scene = SceneManager::Get().getActiveScene();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(isBaking || !scene || scene->m_filePath.empty());
+        if (ImGui::Button("Delete lightmap"))
+            ImGui::OpenPopup("DeleteLightmapConfirm");
+        ImGui::EndDisabled();
+
+        if (ImGui::BeginPopupModal("DeleteLightmapConfirm", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::TextUnformatted("Delete the baked lightmap cache?");
+            ImGui::TextDisabled("You can bake it again later.");
+            if (ImGui::Button("Delete"))
+            {
+                comp->removeLightmap();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+
+        if (!comp->bakeStatus.empty())
+            ImGui::TextUnformatted(comp->bakeStatus.c_str());
     }
 }
 

@@ -80,7 +80,11 @@ bool LevelEditController::save(Level* level)
         level->bakeStatus = "Save the scene package before saving level changes";
         return false;
     }
-    if (!SceneManager::Get().saveCurrent()) return false;
+    if (!SceneManager::Get().saveCurrent())
+    {
+        level->bakeStatus = "Could not save scene package";
+        return false;
+    }
     level->markSaved();
     if (isEditing(level)) m_edit->session().history().markSaved();
     return true;

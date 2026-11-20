@@ -27,6 +27,7 @@ public:
     Level& operator=(const Level&) = delete;
 
     bool bakeLighting();
+    bool removeLightmap();
     void cancelBake()          { lightmap.cancel(); }
     bool isBaking() const      { return lightmap.isBaking(); }
     float bakeProgress() const { return lightmap.progress(); }

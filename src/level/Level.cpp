@@ -79,6 +79,11 @@ bool Level::bakeLighting()
     return lightmap.startBake(CollectBakeLights(*m_scene));
 }
 
+bool Level::removeLightmap()
+{
+    return lightmap.removeCache();
+}
+
 bool Level::isLightmapOutdated() const
 {
     // FIXME: надо кешировать

@@ -38,6 +38,7 @@ public:
     bool buildFromLevel(const LevelDocument& level, const LightmapUnwrapSettings& unwrapSettings = {});
 //    bool buildFromMapAsset(const MapAsset& mapData, const LightmapUnwrapSettings& unwrapSettings = {});
     bool updateLightmapTexture(const std::vector<uint16_t>& halfRgb, std::string& error);
+    void clearLightmapTexture();
     
     unsigned int vaoId() const override;
     const std::vector<Surface>& surfaces() const override { return m_surfaces; }

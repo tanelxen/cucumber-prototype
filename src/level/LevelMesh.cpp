@@ -203,6 +203,12 @@ bool LevelMesh::updateLightmapTexture(const std::vector<uint16_t>& halfRgb, std:
     return true;
 }
 
+void LevelMesh::clearLightmapTexture()
+{
+    uploadLightmapTexture(nullptr);
+    m_revision = NextGeometryRevision();
+}
+
 bool LevelMesh::buildFromLevel(const LevelDocument& level, const LightmapUnwrapSettings& settings)
 {
     return buildFrom([&](const LevelCooker::TextureDimensionsResolver& resolve,
