@@ -47,7 +47,7 @@ namespace
 }
 
 ToolbarAction DrawViewportToolbar(EditorViewport& viewport, float& gridSize,
-                                  bool showGridSize, bool focused, bool simulating)
+                                  bool showGridSize, bool focused, bool simulating, bool editing)
 {
     EditorCamera& camera = viewport.camera();
 
@@ -85,15 +85,18 @@ ToolbarAction DrawViewportToolbar(EditorViewport& viewport, float& gridSize,
     ImGui::SameLine();
     ImGui::TextDisabled("RMB: Fly / Pan");
 
-    ImGui::SameLine(ImGui::GetWindowWidth() - 48);
+    if (simulating || !editing)
+    {
+        ImGui::SameLine(ImGui::GetWindowWidth() - 48);
 
-    if (simulating)
-    {
-        if (EditorWidgets::StopButton()) return ToolbarAction::Stop;
-    }
-    else if (EditorWidgets::PlayButton())
-    {
-        return ToolbarAction::Play;
+        if (simulating)
+        {
+            if (EditorWidgets::StopButton()) return ToolbarAction::Stop;
+        }
+        else if (EditorWidgets::PlayButton())
+        {
+            return ToolbarAction::Play;
+        }
     }
 
     return ToolbarAction::None;

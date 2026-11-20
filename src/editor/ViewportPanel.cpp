@@ -248,8 +248,9 @@ void ViewportPanel::draw()
     EditorCamera& camera = m_viewport.camera();
 
     // --- Тулбар ---
+    const bool isEditingLevel = ActiveEditSession(*scene) != nullptr;
     switch (DrawViewportToolbar(m_viewport, m_manager->gridSize, scene->getLevel() != nullptr,
-                                m_focused, scene->isSimulationMode()))
+                                m_focused, scene->isSimulationMode(), isEditingLevel))
     {
         case ToolbarAction::Stop:
             m_isPlayViewport = false;
