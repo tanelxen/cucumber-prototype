@@ -8,6 +8,7 @@
 #include "ProjectManager.h"
 #include "assets/TextureManager.h"
 #include "level/LevelDocumentIO.h"
+#include "core/UID.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -179,6 +180,48 @@ bool ProjectManager::openProject(const std::filesystem::path& path, std::string&
     TextureManager::Get().init(assetsPath());
     
     return true;
+}
+
+void ProjectManager::closeProject()
+{
+    m_projectPath.clear();
+    m_projectName.clear();
+    m_startScene.clear();
+    m_projectData = nlohmann::json::object();
+}
+
+bool ProjectManager::createWorkingScenePath(std::filesystem::path& outPath, std::string& error) const
+{
+    if (!hasOpenProject())
+    {
+        error = "Open a project before creating a scene.";
+        return false;
+    }
+
+    const auto workingPath = workingScenesPath();
+    std::error_code filesystemError;
+    std::filesystem::create_directories(workingPath, filesystemError);
+    if (filesystemError)
+    {
+        error = "Не удалось создать каталог временных сцен: " + filesystemError.message();
+        return false;
+    }
+
+    for (int attempt = 0; attempt < 8; ++attempt)
+    {
+        const auto candidate = workingPath / (std::to_string(UID().m_value) + ".scene");
+        if (!std::filesystem::exists(candidate, filesystemError) && !filesystemError)
+        {
+            outPath = candidate;
+            return true;
+        }
+        if (filesystemError) break;
+    }
+
+    error = filesystemError
+        ? "Не удалось выбрать путь временной сцены: " + filesystemError.message()
+        : "Не удалось подобрать уникальный путь временной сцены.";
+    return false;
 }
 
 bool ProjectManager::createProject(const std::filesystem::path& parentPath, const std::string& name, std::string& error)

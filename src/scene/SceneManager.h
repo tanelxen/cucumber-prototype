@@ -23,8 +23,9 @@ public:
     WorldScene* getActiveScene() { return m_activeScene.get(); }
     
     std::unique_ptr<WorldScene> loadSceneFile(const std::string& filePath);
+    std::unique_ptr<WorldScene> takeActiveScene();
     void replaceActiveScene(std::unique_ptr<WorldScene> scene);
-    void createNewScene(const std::string& name = "Untitled");
+    bool createNewScene(const std::string& name, std::string& error);
     bool openFile(const std::string& filePath);
     bool saveCurrentAs(const std::string& filename);
     bool saveCurrent();

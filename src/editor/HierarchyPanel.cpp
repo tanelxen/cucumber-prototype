@@ -83,9 +83,7 @@ void HierarchyPanel::draw()
     
     ImGui::Separator();
 
-    const std::string documentName = activeScene->m_filePath.empty()
-        ? activeScene->m_name
-        : std::filesystem::path(activeScene->m_filePath).stem().string();
+    const std::string documentName = activeScene->m_name;
     const bool isPrefab = activeScene->isPrefabContext();
     ImGui::PushStyleColor(ImGuiCol_Text, isPrefab
         ? ImVec4(0.60f, 1.00f, 0.79f, 1.0f)

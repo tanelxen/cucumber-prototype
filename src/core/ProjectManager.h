@@ -19,8 +19,10 @@ public:
     static ProjectManager& Get();
 
     bool openProject(const std::filesystem::path& path, std::string& error);
+    void closeProject();
     // Creates the project files; the editor opens it separately after creation.
     bool createProject(const std::filesystem::path& parentPath, const std::string& name, std::string& error);
+    bool createWorkingScenePath(std::filesystem::path& outPath, std::string& error) const;
 
     bool hasOpenProject() const { return !m_projectPath.empty(); }
     const std::filesystem::path& projectPath() const { return m_projectPath; }
@@ -30,6 +32,7 @@ public:
     std::filesystem::path assetsPath() const { return m_projectPath / "assets"; }
     std::filesystem::path scriptsPath() const { return assetsPath() / "scripts"; }
     std::filesystem::path scenesPath() const { return assetsPath() / "scenes"; }
+    std::filesystem::path workingScenesPath() const { return m_projectPath / ".cucumber" / "working-scenes"; }
     
     std::filesystem::path resolveProjectPath(const std::filesystem::path& path) const;
     std::string makeProjectRelative(const std::filesystem::path& path) const;

@@ -34,7 +34,6 @@
 #include <imgui.h>
 
 #include <stdio.h>
-#include <filesystem>
 #include <thread>
 
 #if defined(_M_X64) || defined(__x86_64__)
@@ -51,6 +50,12 @@ static void window_focus_callback(GLFWwindow* window, int focused) {
 }
 
 static Application* s_currentInstance = nullptr;
+
+static void window_close_callback(GLFWwindow* window)
+{
+    glfwSetWindowShouldClose(window, GLFW_FALSE);
+    if (s_currentInstance) s_currentInstance->requestWindowClose();
+}
 
 Application::Application()
 {
@@ -90,6 +95,7 @@ Application::Application()
     glfwSwapInterval(0);
     
     s_currentInstance = this;
+    glfwSetWindowCloseCallback(m_pWindow, window_close_callback);
 }
 
 Application::~Application()
@@ -146,11 +152,9 @@ void Application::run()
         m_pUIManager->update(elapsedTime);
         
         auto activeScene = SceneManager::Get().getActiveScene();
-        std::string sceneName = "Untitled";
-        if (activeScene && !activeScene->m_filePath.empty()) {
-            const std::string fileName = std::filesystem::path(activeScene->m_filePath).stem().string();
-            if (!fileName.empty()) sceneName = fileName;
-        }
+        std::string sceneName = activeScene && !activeScene->m_name.empty()
+            ? activeScene->m_name
+            : "Untitled";
         const std::string windowTitle = "Cucumber - " + sceneName;
         if (windowTitle != currentWindowTitle) {
             glfwSetWindowTitle(m_pWindow, windowTitle.c_str());
@@ -170,9 +174,16 @@ void Application::run()
         m_pRenderer->renderFrame(activeScene ? &*activeScene : nullptr, *m_pUIManager);
         
         m_pUIManager->draw();
+        if (m_pUIManager->consumeApplicationCloseRequest())
+            glfwSetWindowShouldClose(m_pWindow, GLFW_TRUE);
 
         glfwSwapBuffers(m_pWindow);
     }
+}
+
+void Application::requestWindowClose()
+{
+    if (m_pUIManager) m_pUIManager->requestApplicationClose();
 }
 
 void Application::updateInputState()

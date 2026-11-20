@@ -49,8 +49,10 @@ public:
     LevelEditController& levelEditController();
     void createNewScene(const std::string& name = "Untitled");
     bool openScene(const std::string& filePath);
-    void saveCurrentScene();
-    void saveCurrentSceneAs(const std::string& filePath);
+    bool saveCurrentScene();
+    bool saveCurrentSceneAs(const std::string& filePath);
+    void requestApplicationClose();
+    bool consumeApplicationCloseRequest();
     bool enterPrefabEditMode(const std::string& prefabPath);
     void exitPrefabEditMode();
     void startSimulation();
@@ -77,10 +79,30 @@ private:
     TextureBrowserPanel* m_pTextureBrowserPanel;
     
 private:
+    enum class PendingTransition
+    {
+        None,
+        CloseProject,
+        OpenProject,
+        OpenScene,
+        NewScene,
+        ExitApplication
+    };
+
     void drawMenuBar();
     void drawPanels();
     void drawProjectLauncher();
+    void drawTransitionDialog();
+    void requestTransition(PendingTransition transition,
+                           const std::filesystem::path& path = {},
+                           const std::string& sceneName = "Untitled");
+    void completeTransition(bool saveCurrent);
+    void releaseCurrentScene(bool closeProject, bool discardWorkingPackage);
+    bool createNewSceneNow(const std::string& name, std::string& error);
+    bool openSceneNow(const std::string& filePath);
+    bool openProjectNow(const std::filesystem::path& path);
     bool openProjectPath(const std::filesystem::path& path);
+    bool saveCurrentSceneForTransition();
     
     std::vector<ViewportPanel*> m_viewportPanels;
     std::vector<EditorPanel*> m_panels;
@@ -89,6 +111,11 @@ private:
     char m_projectNameBuffer[128] = "MyProject";
     char m_projectLocationBuffer[1024] = {};
     std::string m_projectError;
+    std::string m_transitionError;
+    PendingTransition m_pendingTransition = PendingTransition::None;
+    std::filesystem::path m_pendingPath;
+    std::string m_pendingSceneName;
+    bool m_applicationCloseReady = false;
     
     LevelWireframe m_levelWireframe;
     std::unique_ptr<LevelEditController> m_levelEditController;

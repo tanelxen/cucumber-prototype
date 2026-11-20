@@ -68,6 +68,7 @@ public:
     SceneType m_type = SceneType::Level; // По умолчанию сцена — это уровень
     std::string m_filePath = "";         // Путь к каталогу пакета сцены или файлу префаба
     std::string m_name = "Untitled";
+    bool m_isTemporaryPackage = false;
     
     bool isPrefabContext() const { return m_type == SceneType::Prefab; }
     

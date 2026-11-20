@@ -58,6 +58,7 @@ struct EditorPrefabEditState
     nlohmann::json sceneSnapshot;
     std::string scenePath;
     EditorCamera camera;
+    bool isTemporaryPackage = false;
 };
 
 static void DrawScriptConsoleWindow();
@@ -174,14 +175,20 @@ LevelEditController& EditorManager::levelEditController()
 
 void EditorManager::createNewScene(const std::string& name)
 {
-    m_levelEditController->end();
-    setEntity(nullptr);
-    SceneManager::Get().createNewScene(name);
-    resetEditorCamera();
-    m_prefabEdit.reset();
+    requestTransition(PendingTransition::NewScene, {}, name);
 }
 
 bool EditorManager::openScene(const std::string& filePath)
+{
+    if (ProjectManager::Get().hasOpenProject() || SceneManager::Get().getActiveScene())
+    {
+        requestTransition(PendingTransition::OpenScene, filePath);
+        return true;
+    }
+    return openSceneNow(filePath);
+}
+
+bool EditorManager::openSceneNow(const std::string& filePath)
 {
     auto scene = SceneManager::Get().loadSceneFile(filePath);
     if (!scene) return false;
@@ -194,21 +201,95 @@ bool EditorManager::openScene(const std::string& filePath)
     return true;
 }
 
-void EditorManager::saveCurrentScene()
+bool EditorManager::createNewSceneNow(const std::string& name, std::string& error)
 {
-    if (!SceneManager::Get().saveCurrent()) return;
-    if (const auto* scene = SceneManager::Get().getActiveScene(); scene && !scene->isPrefabContext())
-        saveEditorCameraState(scene->m_filePath);
+    m_levelEditController->end();
+    setEntity(nullptr);
+    if (!SceneManager::Get().createNewScene(name, error)) return false;
+    resetEditorCamera();
+    m_prefabEdit.reset();
+    saveEditorCameraState(SceneManager::Get().getActiveScene()->m_filePath);
+    return true;
 }
 
-void EditorManager::saveCurrentSceneAs(const std::string& filePath)
+bool EditorManager::saveCurrentScene()
 {
-    if (!SceneManager::Get().getActiveScene()) return;
+    WorldScene* scene = SceneManager::Get().getActiveScene();
+    if (!scene) return false;
+
+    bool savedByLevelEditController = false;
+    if (Level* level = scene->getLevel(); level && m_levelEditController->isEditing(level))
+    {
+        if (!m_levelEditController->save(level)) return false;
+        savedByLevelEditController = true;
+    }
+
+    if (scene->m_isTemporaryPackage)
+    {
+        char const* filter[1] = { "*.scene" };
+        const auto scenesPath = ProjectManager::Get().scenesPath();
+        const auto initialPath = scenesPath / (scene->m_name + ".scene");
+        const char* path = tinyfd_saveFileDialog("Save Scene Package", initialPath.string().c_str(),
+                                                  1, filter, nullptr);
+        if (!path) return false;
+        return saveCurrentSceneAs(path);
+    }
+
+    if (!savedByLevelEditController && !SceneManager::Get().saveCurrent()) return false;
+    if (const auto* scene = SceneManager::Get().getActiveScene(); scene && !scene->isPrefabContext())
+        saveEditorCameraState(scene->m_filePath);
+    return true;
+}
+
+bool EditorManager::saveCurrentSceneForTransition()
+{
+    WorldScene* scene = SceneManager::Get().getActiveScene();
+    if (!scene || !scene->isPrefabContext() || !m_prefabEdit)
+        return saveCurrentScene();
+
+    if (!saveCurrentScene()) return false;
+
+    const bool wasEditingLevel =
+        scene->getLevel() && m_levelEditController->isEditing(scene->getLevel());
+    const EditorCamera prefabCamera = editorCamera();
+    m_levelEditController->end();
+    auto prefabScene = SceneManager::Get().takeActiveScene();
+
+    auto restoredScene = std::make_unique<WorldScene>();
+    if (!SceneSerializer::LoadSceneFromMemory(restoredScene.get(), m_prefabEdit->sceneSnapshot))
+    {
+        SceneManager::Get().replaceActiveScene(std::move(prefabScene));
+        if (wasEditingLevel) m_levelEditController->begin(SceneManager::Get().getActiveScene()->getLevel());
+        editorCamera() = prefabCamera;
+        return false;
+    }
+    restoredScene->m_filePath = m_prefabEdit->scenePath;
+    restoredScene->m_isTemporaryPackage = m_prefabEdit->isTemporaryPackage;
+    SceneManager::Get().replaceActiveScene(std::move(restoredScene));
+    editorCamera() = m_prefabEdit->camera;
+
+    if (!saveCurrentScene())
+    {
+        SceneManager::Get().replaceActiveScene(std::move(prefabScene));
+        if (wasEditingLevel) m_levelEditController->begin(SceneManager::Get().getActiveScene()->getLevel());
+        editorCamera() = prefabCamera;
+        return false;
+    }
+
+    m_prefabEdit.reset();
+    return true;
+}
+
+bool EditorManager::saveCurrentSceneAs(const std::string& filePath)
+{
+    if (!SceneManager::Get().getActiveScene()) return false;
     if (SceneManager::Get().saveCurrentAs(filePath))
     {
         if (const auto* scene = SceneManager::Get().getActiveScene(); scene && !scene->isPrefabContext())
             saveEditorCameraState(scene->m_filePath);
+        return true;
     }
+    return false;
 }
 
 bool EditorManager::enterPrefabEditMode(const std::string& prefabPath)
@@ -220,6 +301,7 @@ bool EditorManager::enterPrefabEditMode(const std::string& prefabPath)
     auto editState = std::make_unique<EditorPrefabEditState>();
     editState->scenePath = activeScene->m_filePath;
     editState->camera = editorCamera();
+    editState->isTemporaryPackage = activeScene->m_isTemporaryPackage;
     if (!SceneSerializer::SaveSceneToMemory(activeScene, editState->sceneSnapshot)) return false;
 
     auto prefabScene = SceneManager::Get().loadSceneFile(prefabPath);
@@ -386,6 +468,8 @@ void EditorManager::draw()
         
         drawPanels();
     }
+
+    drawTransitionDialog();
     
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
@@ -520,6 +604,188 @@ void EditorManager::showTextureBrowser()
     m_pTextureBrowserPanel->requestFocus();
 }
 
+void EditorManager::requestTransition(PendingTransition transition,
+                                      const std::filesystem::path& path,
+                                      const std::string& sceneName)
+{
+    if (m_pendingTransition != PendingTransition::None) return;
+
+    if (WorldScene* scene = SceneManager::Get().getActiveScene(); scene && scene->isSimulationMode())
+        stopSimulation();
+
+    const bool projectTransition =
+        transition == PendingTransition::CloseProject ||
+        transition == PendingTransition::OpenProject ||
+        transition == PendingTransition::ExitApplication;
+    const bool hasCurrentScene = SceneManager::Get().getActiveScene() != nullptr;
+    const bool shouldPrompt = hasCurrentScene ||
+        (projectTransition && ProjectManager::Get().hasOpenProject());
+
+    if (shouldPrompt)
+    {
+        m_pendingTransition = transition;
+        m_pendingPath = path;
+        m_pendingSceneName = sceneName;
+        m_transitionError.clear();
+        return;
+    }
+
+    switch (transition)
+    {
+        case PendingTransition::CloseProject:
+            releaseCurrentScene(true, true);
+            m_showProjectLauncher = true;
+            break;
+        case PendingTransition::OpenProject:
+            openProjectNow(path);
+            break;
+        case PendingTransition::OpenScene:
+            openSceneNow(path.string());
+            break;
+        case PendingTransition::NewScene:
+            if (!createNewSceneNow(sceneName, m_projectError)) m_showProjectLauncher = true;
+            else m_showProjectLauncher = false;
+            break;
+        case PendingTransition::ExitApplication:
+            releaseCurrentScene(true, true);
+            m_applicationCloseReady = true;
+            break;
+        case PendingTransition::None:
+            break;
+    }
+}
+
+void EditorManager::releaseCurrentScene(bool closeProject, bool discardWorkingPackage)
+{
+    m_levelEditController->end();
+    setEntity(nullptr);
+    m_prefabEdit.reset();
+
+    if (WorldScene* scene = SceneManager::Get().getActiveScene())
+    {
+        if (discardWorkingPackage && scene->m_isTemporaryPackage && !scene->m_filePath.empty())
+        {
+            std::error_code error;
+            std::filesystem::remove_all(scene->m_filePath, error);
+            if (error)
+                std::cerr << "[EditorManager] Cannot remove temporary scene package "
+                          << scene->m_filePath << ": " << error.message() << '\n';
+        }
+    }
+
+    SceneManager::Get().replaceActiveScene(nullptr);
+    if (closeProject) ProjectManager::Get().closeProject();
+}
+
+void EditorManager::completeTransition(bool saveCurrent)
+{
+    const PendingTransition transition = m_pendingTransition;
+    const std::filesystem::path path = m_pendingPath;
+    const std::string sceneName = m_pendingSceneName;
+
+    m_transitionError.clear();
+    if (saveCurrent && SceneManager::Get().getActiveScene() && !saveCurrentSceneForTransition())
+    {
+        m_transitionError = "The scene was not saved. Choose Save again, Don't Save, or Cancel.";
+        return;
+    }
+
+    if (!saveCurrent)
+        releaseCurrentScene(transition == PendingTransition::CloseProject ||
+                            transition == PendingTransition::OpenProject ||
+                            transition == PendingTransition::ExitApplication, true);
+    else
+        releaseCurrentScene(transition == PendingTransition::CloseProject ||
+                            transition == PendingTransition::OpenProject ||
+                            transition == PendingTransition::ExitApplication, false);
+
+    m_pendingTransition = PendingTransition::None;
+    m_pendingPath.clear();
+    m_pendingSceneName.clear();
+
+    switch (transition)
+    {
+        case PendingTransition::CloseProject:
+            m_showProjectLauncher = true;
+            break;
+        case PendingTransition::OpenProject:
+            openProjectNow(path);
+            break;
+        case PendingTransition::OpenScene:
+            if (!openSceneNow(path.string()))
+                m_projectError = "Не удалось открыть сцену: " + path.string();
+            break;
+        case PendingTransition::NewScene:
+            if (!createNewSceneNow(sceneName, m_projectError))
+                m_showProjectLauncher = true;
+            break;
+        case PendingTransition::ExitApplication:
+            m_applicationCloseReady = true;
+            break;
+        case PendingTransition::None:
+            break;
+    }
+}
+
+void EditorManager::drawTransitionDialog()
+{
+    if (m_pendingTransition == PendingTransition::None) return;
+
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->Pos);
+    ImGui::SetNextWindowSize(ImVec2(1.0f, 1.0f));
+    ImGui::Begin("##TransitionDialogHost", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground |
+                 ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings);
+    ImGui::OpenPopup("Save Before Closing");
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal("Save Before Closing", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::TextUnformatted("Save the current scene before continuing?");
+        ImGui::Spacing();
+        if (!m_transitionError.empty())
+        {
+            ImGui::TextWrapped("%s", m_transitionError.c_str());
+            ImGui::Spacing();
+        }
+
+        if (ImGui::Button("Save"))
+        {
+            completeTransition(true);
+            if (m_pendingTransition == PendingTransition::None) ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Don't Save"))
+        {
+            completeTransition(false);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel"))
+        {
+            m_pendingTransition = PendingTransition::None;
+            m_pendingPath.clear();
+            m_pendingSceneName.clear();
+            m_transitionError.clear();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::End();
+}
+
+void EditorManager::requestApplicationClose()
+{
+    requestTransition(PendingTransition::ExitApplication);
+}
+
+bool EditorManager::consumeApplicationCloseRequest()
+{
+    const bool ready = m_applicationCloseReady;
+    m_applicationCloseReady = false;
+    return ready;
+}
+
 void EditorManager::drawMenuBar()
 {
     if (ImGui::BeginMainMenuBar())
@@ -574,6 +840,11 @@ void EditorManager::drawMenuBar()
             if (ImGui::MenuItem("New Scene"))
             {
                 createNewScene();
+            }
+
+            if (ImGui::MenuItem("Close Project", nullptr, false, ProjectManager::Get().hasOpenProject()))
+            {
+                requestTransition(PendingTransition::CloseProject);
             }
             
             ImGui::Separator();
@@ -806,6 +1077,16 @@ void EditorManager::drawProjectLauncher()
 
 bool EditorManager::openProjectPath(const std::filesystem::path& path)
 {
+    if (ProjectManager::Get().hasOpenProject() || SceneManager::Get().getActiveScene())
+    {
+        requestTransition(PendingTransition::OpenProject, path);
+        return true;
+    }
+    return openProjectNow(path);
+}
+
+bool EditorManager::openProjectNow(const std::filesystem::path& path)
+{
     m_projectError.clear();
     std::string error;
     auto& projectManager = ProjectManager::Get();
@@ -835,12 +1116,17 @@ bool EditorManager::openProjectPath(const std::filesystem::path& path)
     
     if (projectManager.startScene().empty())
     {
-        createNewScene();
+        if (!createNewSceneNow("Untitled", error))
+        {
+            m_projectError = std::move(error);
+            m_showProjectLauncher = true;
+            return false;
+        }
     }
     else
     {
         const auto scenePath = projectManager.resolveProjectPath(projectManager.startScene());
-        sceneOpened = openScene(scenePath.string());
+        sceneOpened = openSceneNow(scenePath.string());
     }
     
     if (!sceneOpened)

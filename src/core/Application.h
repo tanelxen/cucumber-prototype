@@ -19,6 +19,7 @@ struct Application
     void run();
     
     static void setCursorEnabled(bool state);
+    void requestWindowClose();
     
 private:
     struct GLFWwindow* m_pWindow = nullptr;
