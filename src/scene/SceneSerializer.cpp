@@ -74,6 +74,18 @@ namespace
         out = expectedName;
         return true;
     }
+
+    void LoadEntityTags(const nlohmann::json& entityJson, Entity* entity)
+    {
+        if (!entityJson.contains("tags") || !entityJson["tags"].is_array()) return;
+        std::vector<std::string> tags;
+        for (const auto& tag : entityJson["tags"])
+        {
+            if (tag.is_string())
+                tags.push_back(tag.get<std::string>());
+        }
+        entity->setTags(tags);
+    }
 }
 
 bool SceneSerializer::LoadFile(WorldScene* scene, const std::string& filename)
@@ -230,6 +242,7 @@ Entity* SceneSerializer::InstantiatePrefab(WorldScene* scene, const std::string&
         std::string name = entityJson.value("name", "Entity");
         auto entity = std::make_unique<Entity>(name);
         entity->scene = scene;
+        LoadEntityTags(entityJson, entity.get());
         
         entity->prefabAssetPath = filename;
         
@@ -354,6 +367,7 @@ bool SceneSerializer::SavePrefab(WorldScene* scene, Entity* rootEntity, const st
     std::function<void(const Entity*)> serializeFlat = [&](const Entity* ent) {
         nlohmann::json entJson;
         entJson["name"] = ent->getName();
+        if (!ent->getTags().empty()) entJson["tags"] = ent->getTags();
         
         if (ent == rootEntity) {
             entJson["parent"] = ""; // Корень префаба внутри файла не имеет родителя
@@ -616,6 +630,8 @@ bool SceneSerializer::SaveSceneToMemory(const WorldScene* scene, nlohmann::json&
         nlohmann::json entityJson;
         entityJson["uid"] = entity->uid;
         entityJson["name"] = entity->getName();
+        if (!entity->getTags().empty() || entity->isPrefabRoot)
+            entityJson["tags"] = entity->getTags();
         
         if (entity->getParent()) {
             entityJson["parent"] = entity->getParent()->uid;
@@ -742,6 +758,7 @@ bool SceneSerializer::LoadSceneFromMemory(WorldScene* scene, const nlohmann::jso
             Entity* prefabRoot = InstantiatePrefab(scene, prefabPath, nullptr, savedRootUid, false);
             
             if (!prefabRoot) continue;
+            LoadEntityTags(entityJson, prefabRoot);
 
             if (entityJson.contains("parent"))
             {
@@ -810,6 +827,7 @@ bool SceneSerializer::LoadSceneFromMemory(WorldScene* scene, const nlohmann::jso
             auto entity = std::make_unique<Entity>(name);
             entity->uid = entityJson.at("uid").get<UID>();
             entity->scene = scene;
+            LoadEntityTags(entityJson, entity.get());
             
             if (entityJson.contains("parent"))
             {

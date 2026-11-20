@@ -26,6 +26,29 @@ Entity::~Entity()
 {
 }
 
+bool Entity::hasTag(const std::string& tag) const
+{
+    return std::find(m_tags.begin(), m_tags.end(), tag) != m_tags.end();
+}
+
+void Entity::addTag(const std::string& tag)
+{
+    if (!tag.empty() && !hasTag(tag))
+        m_tags.push_back(tag);
+}
+
+void Entity::removeTag(const std::string& tag)
+{
+    m_tags.erase(std::remove(m_tags.begin(), m_tags.end(), tag), m_tags.end());
+}
+
+void Entity::setTags(const std::vector<std::string>& tags)
+{
+    m_tags.clear();
+    for (const std::string& tag : tags)
+        addTag(tag);
+}
+
 void Entity::addImpulse(const glm::vec3& force, const glm::vec3& point)
 {
     if(auto body = getComponent<RigidbodyComponent>())
@@ -220,6 +243,7 @@ nlohmann::json Entity::serializeToSnapshot() const
 {
     nlohmann::json json;
     json["name"] = m_name;
+    json["tags"] = m_tags;
     
     auto componentsArray = nlohmann::json::array();
     

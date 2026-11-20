@@ -63,6 +63,12 @@ public:
     
     Entity* findEntityByName(const std::string& name);
     Entity* findEntityByUID(const UID& uid);
+    std::vector<Entity*> findEntitiesWithTag(const std::string& tag) const;
+    std::vector<Entity*> findEntitiesWithAnyTag(const std::vector<std::string>& tags) const;
+    std::vector<Entity*> findEntitiesWithAllTags(const std::vector<std::string>& tags) const;
+    Entity* findFirstEntityWithTag(const std::string& tag) const;
+    Entity* findFirstEntityWithAnyTag(const std::vector<std::string>& tags) const;
+    Entity* findFirstEntityWithAllTags(const std::vector<std::string>& tags) const;
     
 public:
     SceneType m_type = SceneType::Level; // По умолчанию сцена — это уровень

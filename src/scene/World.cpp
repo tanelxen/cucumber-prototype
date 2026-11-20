@@ -127,6 +127,70 @@ Entity* WorldScene::findEntityByUID(const UID& uid)
     return (it != m_entities.end()) ? it->get() : nullptr;
 }
 
+std::vector<Entity*> WorldScene::findEntitiesWithTag(const std::string& tag) const
+{
+    return findEntitiesWithAllTags({tag});
+}
+
+std::vector<Entity*> WorldScene::findEntitiesWithAnyTag(const std::vector<std::string>& tags) const
+{
+    std::vector<Entity*> result;
+    for (const auto& entity : m_entities)
+    {
+        if (!entity || entity->isPendingKill()) continue;
+        if (std::any_of(tags.begin(), tags.end(),
+                        [&entity](const std::string& tag) { return entity->hasTag(tag); }))
+            result.push_back(entity.get());
+    }
+    return result;
+}
+
+std::vector<Entity*> WorldScene::findEntitiesWithAllTags(const std::vector<std::string>& tags) const
+{
+    std::vector<Entity*> result;
+    if (tags.empty()) return result;
+
+    for (const auto& entity : m_entities)
+    {
+        if (!entity || entity->isPendingKill()) continue;
+        if (std::all_of(tags.begin(), tags.end(),
+                        [&entity](const std::string& tag) { return entity->hasTag(tag); }))
+            result.push_back(entity.get());
+    }
+    return result;
+}
+
+Entity* WorldScene::findFirstEntityWithTag(const std::string& tag) const
+{
+    return findFirstEntityWithAllTags({tag});
+}
+
+Entity* WorldScene::findFirstEntityWithAnyTag(const std::vector<std::string>& tags) const
+{
+    for (const auto& entity : m_entities)
+    {
+        if (!entity || entity->isPendingKill()) continue;
+        if (std::any_of(tags.begin(), tags.end(),
+                        [&entity](const std::string& tag) { return entity->hasTag(tag); }))
+            return entity.get();
+    }
+    return nullptr;
+}
+
+Entity* WorldScene::findFirstEntityWithAllTags(const std::vector<std::string>& tags) const
+{
+    if (tags.empty()) return nullptr;
+
+    for (const auto& entity : m_entities)
+    {
+        if (!entity || entity->isPendingKill()) continue;
+        if (std::all_of(tags.begin(), tags.end(),
+                        [&entity](const std::string& tag) { return entity->hasTag(tag); }))
+            return entity.get();
+    }
+    return nullptr;
+}
+
 void WorldScene::queueComponentDestruction(Component* component) {
     m_componentsToDestroy.push_back(component);
 }

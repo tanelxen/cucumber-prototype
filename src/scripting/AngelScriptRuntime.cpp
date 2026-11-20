@@ -302,12 +302,16 @@ std::unique_ptr<IScriptInstance> AngelScriptRuntime::createInstance(
     if (sectionName) scriptPath = sectionName;
 
     asIScriptFunction* initMethod = type->GetMethodByDecl(
-        m_options.sceneApi ? "void _Init(Entity@)" : "void _Init()");
+        m_options.sceneApi ? "void _Init(Entity@, Scene@)" : "void _Init()");
     if (initMethod && context->Prepare(initMethod) >= 0)
     {
         context->SetObject(object);
         if (m_options.sceneApi)
+        {
             context->SetArgAddress(0, owner);
+            WorldScene* scene = owner ? owner->scene : nullptr;
+            context->SetArgAddress(1, scene);
+        }
         if (context->Execute() != asEXECUTION_FINISHED)
         {
             object->Release();

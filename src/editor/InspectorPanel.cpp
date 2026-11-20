@@ -34,6 +34,7 @@
 
 static bool s_isHovered;
 static void DrawPrefabInterfaceEditor(Entity* prefabRoot, const std::string& prefabPath);
+static void DrawEntityTags(Entity* entity);
 
 InspectorPanel::InspectorPanel() : EditorPanel(ICON_MDI_INFORMATION " Properties###Inspector")
 {
@@ -177,6 +178,7 @@ void InspectorPanel::DrawNormalEntityComponents(Entity* entity)
     }
     
     ImGui::TextDisabled("%s", m_entity->uid.toText().c_str());
+    DrawEntityTags(m_entity);
     
     ImGui::Separator();
     
@@ -329,11 +331,135 @@ static bool DrawExposedWidget(const std::string& label, nlohmann::json& ioValue)
     return changed;
 }
 
+static void DrawEntityTags(Entity* entity)
+{
+    static char newTag[128] = {};
+    static Entity* hoveredTagEntity = nullptr;
+    static std::string hoveredTag;
+    ImGui::PushID(entity);
+
+    const float rightEdge = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+    ImGui::SetNextItemWidth(std::min(120.0f, ImGui::GetContentRegionAvail().x));
+    const bool submitted = ImGui::InputTextWithHint(
+        "##new_tag", "Add tag", newTag, sizeof(newTag), ImGuiInputTextFlags_EnterReturnsTrue);
+    if (submitted && newTag[0] != '\0')
+    {
+        if (!entity->hasTag(newTag))
+        {
+            std::vector<std::string> tags = entity->getTags();
+            tags.insert(tags.begin(), newTag);
+            entity->setTags(tags);
+        }
+        newTag[0] = '\0';
+    }
+
+    bool rowHasItems = true;
+    float rowRight = ImGui::GetItemRectMax().x;
+    const auto tags = entity->getTags();
+    for (const std::string& tag : tags)
+    {
+        const ImVec2 textSize = ImGui::CalcTextSize(tag.c_str());
+        const ImVec2 padding = ImGui::GetStyle().FramePadding;
+        const float chipHeight = ImGui::GetFrameHeight();
+        const float closeHitWidth = chipHeight;
+        const float compactWidth = textSize.x + padding.x * 2.0f;
+        const float expandedWidth = compactWidth + ImGui::GetStyle().ItemInnerSpacing.x +
+                                    closeHitWidth;
+
+        if (rowHasItems)
+        {
+            if (rowRight + ImGui::GetStyle().ItemSpacing.x + compactWidth > rightEdge)
+            {
+                ImGui::NewLine();
+                rowHasItems = false;
+            }
+            else
+            {
+                ImGui::SameLine();
+            }
+        }
+
+        ImGui::PushID(tag.c_str());
+        const ImVec2 chipMin = ImGui::GetCursorScreenPos();
+        const ImVec2 compactMax(chipMin.x + compactWidth, chipMin.y + chipHeight);
+        const ImVec2 expandedMax(chipMin.x + expandedWidth, chipMin.y + chipHeight);
+        if (ImGui::IsMouseHoveringRect(chipMin, compactMax, true))
+        {
+            hoveredTagEntity = entity;
+            hoveredTag = tag;
+        }
+        bool hovered = hoveredTagEntity == entity && hoveredTag == tag &&
+                       ImGui::IsMouseHoveringRect(chipMin, expandedMax, true);
+        if (hoveredTagEntity == entity && hoveredTag == tag && !hovered)
+        {
+            hoveredTagEntity = nullptr;
+            hoveredTag.clear();
+        }
+
+        const float remainingWidth = std::max(0.0f, rightEdge - chipMin.x);
+        const float actualWidth = hovered
+            ? std::min(expandedWidth, std::max(compactWidth, remainingWidth))
+            : compactWidth;
+        const float actualCloseWidth = hovered
+            ? std::max(0.0f, actualWidth - compactWidth - ImGui::GetStyle().ItemInnerSpacing.x)
+            : 0.0f;
+        const bool pressed = ImGui::InvisibleButton("##tag", ImVec2(actualWidth, chipHeight));
+        const ImVec2 chipMax = ImGui::GetItemRectMax();
+        hovered = hovered && ImGui::IsItemHovered();
+        ImDrawList* drawList = ImGui::GetWindowDrawList();
+        drawList->AddRectFilled(
+            chipMin, chipMax,
+            ImGui::GetColorU32(hovered ? ImGuiCol_FrameBgHovered : ImGuiCol_FrameBg),
+            6.0f);
+        drawList->AddText(
+            ImVec2(chipMin.x + padding.x,
+                   chipMin.y + (chipHeight - textSize.y) * 0.5f),
+            ImGui::GetColorU32(ImGuiCol_Text), tag.c_str());
+
+        const float closeMinX = chipMin.x + compactWidth + ImGui::GetStyle().ItemInnerSpacing.x;
+        const ImVec2 closeMin(closeMinX, chipMin.y);
+        const ImVec2 closeMax(chipMax.x, chipMax.y);
+        const bool closeHovered = hovered && actualCloseWidth > 0.0f &&
+                                  ImGui::IsMouseHoveringRect(closeMin, closeMax, true);
+        if (hovered)
+        {
+            if (closeHovered)
+            {
+                drawList->AddRectFilled(
+                    closeMin, closeMax, ImGui::GetColorU32(ImVec4(0.55f, 0.18f, 0.18f, 1.0f)),
+                    5.0f);
+                ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+            }
+            const ImVec2 closeSize = ImGui::CalcTextSize(ICON_MDI_CLOSE);
+            drawList->AddText(
+                ImVec2(closeMinX + (actualCloseWidth - closeSize.x) * 0.5f,
+                       chipMin.y + (chipHeight - closeSize.y) * 0.5f),
+                ImGui::GetColorU32(closeHovered ? ImGuiCol_Text : ImGuiCol_TextDisabled),
+                ICON_MDI_CLOSE);
+        }
+
+        if (pressed && closeHovered)
+        {
+            entity->removeTag(tag);
+            hoveredTagEntity = nullptr;
+            hoveredTag.clear();
+        }
+        rowRight = chipMax.x;
+        ImGui::PopID();
+        rowHasItems = true;
+    }
+
+    ImGui::PopID();
+}
+
 void InspectorPanel::DrawPrefabInstanceInspector(Entity* prefabRoot)
 {
     if (!prefabRoot || !prefabRoot->isPrefabRoot) return;
     
     //    ImGui::Text("Prefab Instance: %s", prefabRoot->getName().c_str());
+    ImGui::TextDisabled("%s", prefabRoot->uid.toText().c_str());
+    DrawEntityTags(prefabRoot);
+    ImGui::Separator();
     ImGui::TextDisabled("Source: %s", prefabRoot->prefabAssetPath.c_str());
     ImGui::Separator();
     ImGui::Spacing();
@@ -582,7 +708,7 @@ static void DrawPrefabInterfaceEditor(Entity* prefabRoot, const std::string& pre
 void InspectorPanel::DrawInspector(Entity* selectedEntity)
 {
     if (!selectedEntity) return;
-    
+
     if (selectedEntity->isPrefabRoot)
     {
         // РЕЖИМ 2: Дизайнер крутит готовые ползунки на сцене (наш прошлый шаг)

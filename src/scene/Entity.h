@@ -16,6 +16,7 @@
 #include <string>
 #include <memory>
 #include <unordered_map>
+#include <vector>
 
 #include <glm/glm.hpp>
 
@@ -40,6 +41,12 @@ public:
     std::string getName() const { return m_name; }
     Entity* getParent() const { return parent; }
     std::vector<Entity*> getChildren() const { return children; }
+
+    const std::vector<std::string>& getTags() const { return m_tags; }
+    bool hasTag(const std::string& tag) const;
+    void addTag(const std::string& tag);
+    void removeTag(const std::string& tag);
+    void setTags(const std::vector<std::string>& tags);
     
     // Для получения сущностей внутри префаба в стиле Godot
     Entity* findEntityByPath(const std::string& path) const;
@@ -166,6 +173,7 @@ public:
 private:
     std::vector<std::unique_ptr<Component>> m_components;
     std::unordered_multimap<std::type_index, Component*> m_componentMap;
+    std::vector<std::string> m_tags;
     bool m_isPendingKill = false;
     
     TransformComponent m_transform;
