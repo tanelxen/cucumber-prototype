@@ -11,6 +11,7 @@
 #include "EditorManager.h"
 #include "TexturingInspector.h"
 
+#include "components/RigidbodyComponent.h"
 #include "scene/Entity.h"
 #include "scene/World.h"
 #include "scene/SceneManager.h"
@@ -233,6 +234,7 @@ void InspectorPanel::DrawNormalEntityComponents(Entity* entity)
         if (ImGui::MenuItem("Camera"))          { m_entity->addComponent<CameraComponent>(); }
         if (ImGui::MenuItem("Movement"))        { m_entity->addComponent<MovementComponent>(); }
         if (ImGui::MenuItem("Collision"))       { m_entity->addComponent<CollisionComponent>(); }
+        if (ImGui::MenuItem("RigidBody"))       { m_entity->addComponent<RigidbodyComponent>(); }
         
         if (ImGui::BeginMenu("Scripts"))
         {

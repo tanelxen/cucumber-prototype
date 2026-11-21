@@ -6,6 +6,7 @@
 //
 
 #include "MovementComponent.h"
+#include "physics/PhysicsCommon.h"
 #include "scene/Entity.h"
 #include "scene/World.h"
 #include "renderer/GizmoRender.h"
@@ -92,6 +93,12 @@ void MovementComponent::awake()
     settings.mShape = playerShape;
     settings.mMaxSlopeAngle = JPH::DegreesToRadians(45.0f); // Максимальный угол подъема
     settings.mPredictiveContactDistance = 2.0f * QUAKE_UNITS_TO_METERS;
+    
+    settings.mMaxStrength = 1;
+    settings.mMass = 70;
+
+    settings.mInnerBodyShape = playerShape;
+    settings.mInnerBodyLayer = Layers::ENEMY;
     
     // 3. Инстанцируем контроллер в мире Jolt
     glm::vec3 startPos = owner->getTransform().getPosition();
