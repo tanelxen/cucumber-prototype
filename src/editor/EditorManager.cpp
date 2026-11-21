@@ -527,10 +527,10 @@ void EditorManager::init(struct GLFWwindow *window)
     ImGui::GetStyle().ChildRounding = 4.0;
     ImGui::GetStyle().FrameRounding = 4.0;
     ImGui::GetStyle().TabRounding = 0.0;
-    ImGui::GetStyle().PopupRounding = 0.0;
+    ImGui::GetStyle().PopupRounding = 4.0;
     ImGui::GetStyle().GrabRounding = 3.0;
     
-    ImGui::GetStyle().PopupBorderSize = 0.0;
+    ImGui::GetStyle().PopupBorderSize = 1.0;
     
     ImGui::GetStyle().SeparatorTextBorderSize = 1.0f;
     

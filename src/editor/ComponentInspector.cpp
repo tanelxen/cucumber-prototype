@@ -14,6 +14,7 @@
 
 #include "core/ProjectManager.h"
 #include "scene/SceneManager.h"
+#include "scene/Entity.h"
 
 #include "components/TransformComponent.h"
 #include "components/RigidbodyComponent.h"
@@ -39,24 +40,78 @@
 
 void ComponentInspector::Render(Component* component, InspectorPanel* panel)
 {
-    if (!component) return;
+    if (!component || component->isPendingKill) return;
     
     std::type_index id = component->GetTypeIndex();
     auto it = registry.find(id);
     
     ImGui::PushID(component);
     
-    if (it != registry.end()) {
-        const auto& info = it->second;
-        
-        // Отрисовываем красивый заголовок в ImGui
-        if (ImGui::CollapsingHeader(info.displayName.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
-            // Вызываем кастомную функцию отрисовки
-            info.renderFunc(component, panel);
-        }
+    const bool isTransform = component->owner &&
+                             component == component->owner->getTransformPtr();
+    const char* icon = ICON_MDI_COG_OUTLINE;
+    if (id == typeid(TransformComponent)) icon = ICON_MDI_AXIS_ARROW;
+    else if (id == typeid(MeshComponent)) icon = ICON_MDI_CUBE_OUTLINE;
+    else if (id == typeid(AnimatorComponent)) icon = ICON_MDI_ANIMATION;
+    else if (id == typeid(AudioComponent)) icon = ICON_MDI_VOLUME_HIGH;
+    else if (id == typeid(ScriptComponent)) icon = ICON_MDI_SCRIPT_TEXT_OUTLINE;
+    else if (id == typeid(MovementComponent)) icon = ICON_MDI_RUN;
+    else if (id == typeid(CollisionComponent)) icon = ICON_MDI_CUBE_OUTLINE;
+    else if (id == typeid(RigidbodyComponent)) icon = ICON_MDI_WEIGHT;
+    else if (id == typeid(LightComponent)) icon = ICON_MDI_LIGHTBULB;
+    else if (id == typeid(CameraComponent)) icon = ICON_MDI_CAMERA_OUTLINE;
+
+    const char* displayName = it != registry.end()
+        ? it->second.displayName.c_str()
+        : typeid(*component).name();
+    const bool isOpen = ImGui::TreeNodeEx(
+        "##ComponentHeader",
+        ImGuiTreeNodeFlags_DefaultOpen |
+        ImGuiTreeNodeFlags_Framed |
+        ImGuiTreeNodeFlags_AllowOverlap |
+        ImGuiTreeNodeFlags_NoTreePushOnOpen);
+
+    ImGui::SameLine();
+    ImGui::TextUnformatted(icon);
+    ImGui::SameLine();
+    ImGui::Checkbox("##ComponentEnabled", &component->enabled);
+    ImGui::SameLine();
+    if (component->enabled) {
+        ImGui::TextUnformatted(displayName);
     } else {
-        // Фолбэк, если UI для компонента забыли зарегистрировать
-        ImGui::CollapsingHeader(typeid(*component).name());
+        ImGui::TextDisabled("%s", displayName);
+    }
+
+    if (!isTransform && component->owner) {
+        const float buttonWidth = ImGui::GetFrameHeight();
+        const float menuX = ImGui::GetWindowContentRegionMax().x - buttonWidth;
+        ImGui::SameLine();
+        if (ImGui::GetCursorPosX() < menuX)
+            ImGui::SetCursorPosX(menuX);
+
+        if (ImGui::Button(ICON_MDI_DOTS_VERTICAL, ImVec2(buttonWidth, buttonWidth)))
+            ImGui::OpenPopup("ComponentContextMenu");
+
+        if (ImGui::BeginPopup("ComponentContextMenu"))
+        {
+            ImGui::SeparatorText("Component");
+
+            if (ImGui::MenuItem(ICON_MDI_DELETE " Remove")) {
+              component->owner->destroyComponent(component);
+            }
+
+            ImGui::EndPopup();
+        }
+    }
+
+    if (isOpen) {
+        ImGui::TreePush("##ComponentContents");
+        if (!component->isPendingKill && it != registry.end()) {
+            ImGui::BeginDisabled(!component->enabled);
+            it->second.renderFunc(component, panel);
+            ImGui::EndDisabled();
+        }
+        ImGui::TreePop();
     }
     
     ImGui::PopID();
@@ -827,7 +882,6 @@ void RegisterComponentsUI() {
 
     inspector.Register<CameraComponent>("Camera", [](Component* c, InspectorPanel* p) {
         auto* comp = static_cast<CameraComponent*>(c);
-        ImGui::Checkbox("Enabled##Camera", &comp->enabled);
         ImGui::DragFloat("Field of view##Camera", &comp->fov, 10.f, 30.0f, 100.0f, "%.0f");
         ImGui::InputScalar("Camera Stack##Camera", ImGuiDataType_U32, &comp->cameraStackId);
         ImGui::Checkbox("Overlay Camera", &comp->m_isOverlay);
