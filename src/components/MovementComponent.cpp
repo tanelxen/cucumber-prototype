@@ -93,12 +93,9 @@ void MovementComponent::awake()
     settings.mShape = playerShape;
     settings.mMaxSlopeAngle = JPH::DegreesToRadians(45.0f); // Максимальный угол подъема
     settings.mPredictiveContactDistance = 2.0f * QUAKE_UNITS_TO_METERS;
-    
-    settings.mMaxStrength = 1;
-    settings.mMass = 70;
 
     settings.mInnerBodyShape = playerShape;
-    settings.mInnerBodyLayer = Layers::ENEMY;
+    settings.mInnerBodyLayer = Layers::CHARACTER_HITBOX;
     
     // 3. Инстанцируем контроллер в мире Jolt
     glm::vec3 startPos = owner->getTransform().getPosition();
@@ -107,11 +104,18 @@ void MovementComponent::awake()
                                             JPH::Quat::sIdentity(),
                                             &PhysicsSystem::Get().GetJolt());
     
+    JPH::uint64 rawUserData = reinterpret_cast<JPH::uint64>(&m_userData);
+    
     // 4. Привязываем UserData
     m_userData.entity = owner;
     m_userData.component = nullptr;
-    m_character->SetUserData(reinterpret_cast<JPH::uint64>(&m_userData));
+    m_character->SetUserData(rawUserData);
     m_character->SetListener(PhysicsSystem::Get().GetContactListener());
+    
+    if (!m_character->GetInnerBodyID().IsInvalid())
+    {
+        PhysicsSystem::Get().GetJolt().GetBodyInterface().SetUserData(m_character->GetInnerBodyID(), rawUserData);
+    }
 }
 
 void MovementComponent::addMovementInput(const glm::vec3& direction, float scale)
@@ -169,15 +173,26 @@ void MovementComponent::update(float dt)
     updateSettings.mWalkStairsStepUp = m_character->GetUp() * (18.0f * QUAKE_UNITS_TO_METERS);
     updateSettings.mStickToFloorStepDown = -m_character->GetUp() * (18.0f * QUAKE_UNITS_TO_METERS);
     
-    IgnoreSelfEntityFilter myFilter(owner, PhysicsSystem::Get().GetJolt());
+//    IgnoreSelfEntityFilter myFilter(owner, PhysicsSystem::Get().GetJolt());
+//    
+//    // 6. Вызываем физическое обновление позиции персонажа (с расчетом коллизий со стенами)
+//    m_character->ExtendedUpdate(dt,
+//                                JPH::Vec3::sZero(),
+//                                updateSettings,
+//                                PhysicsSystem::Get().GetJolt().GetDefaultBroadPhaseLayerFilter(Layers::CHARACTER),
+//                                PhysicsSystem::Get().GetJolt().GetDefaultLayerFilter(Layers::CHARACTER),
+//                                myFilter,
+//                                JPH::ShapeFilter(),
+//                                *PhysicsSystem::Get().GetTempAllocator());
     
-    // 6. Вызываем физическое обновление позиции персонажа (с расчетом коллизий со стенами)
+    JPH::IgnoreSingleBodyFilter ignoreSelfFilter(m_character->GetInnerBodyID());
+    
     m_character->ExtendedUpdate(dt,
-                                PhysicsSystem::Get().GetJolt().GetGravity(),
+                                JPH::Vec3::sZero(),
                                 updateSettings,
-                                PhysicsSystem::Get().GetJolt().GetDefaultBroadPhaseLayerFilter(Layers::PLAYER),
-                                PhysicsSystem::Get().GetJolt().GetDefaultLayerFilter(Layers::PLAYER),
-                                myFilter,
+                                PhysicsSystem::Get().GetJolt().GetDefaultBroadPhaseLayerFilter(Layers::CHARACTER_MOVEMENT),
+                                PhysicsSystem::Get().GetJolt().GetDefaultLayerFilter(Layers::CHARACTER_MOVEMENT),
+                                ignoreSelfFilter,
                                 JPH::ShapeFilter(),
                                 *PhysicsSystem::Get().GetTempAllocator());
     
@@ -188,11 +203,11 @@ void MovementComponent::update(float dt)
     // Зануляем ввод для следующего кадра
     m_inputVector = { 0.0f, 0.0f, 0.0f };
     
-    if (auto* collision = owner->getComponent<CollisionComponent>())
-    {
-        // Двигаем хитбокс вслед за CharacterVirtual
-        collision->SyncTransformToPhysics();
-    }
+//    if (auto* collision = owner->getComponent<CollisionComponent>())
+//    {
+//        // Двигаем хитбокс вслед за CharacterVirtual
+//        collision->SyncTransformToPhysics();
+//    }
 }
 
 void MovementComponent::HandleGroundAndFriction(float dt)

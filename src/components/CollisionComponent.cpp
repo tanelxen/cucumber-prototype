@@ -68,29 +68,30 @@ void CollisionComponent::CreatePhysicsBody()
     // Игроки и NPC (PLAYER, ENEMY) — Dynamic объекты, чтобы они расталкивали друг друга
     JPH::EMotionType motionType = JPH::EMotionType::Dynamic;
     
-    if (isTrigger || (layer & LAYER_TRIGGER))
+    if (isTrigger)
     {
         motionType = JPH::EMotionType::Kinematic;
     }
     
-    if (layer & LAYER_PLAYER || layer & LAYER_ENEMY)
-    {
-        motionType = JPH::EMotionType::Kinematic;
-    }
+//    if (layer & LAYER_PLAYER || layer & LAYER_ENEMY)
+//    {
+//        motionType = JPH::EMotionType::Kinematic;
+//    }
     
     // Переводим Cucumber Бит-маску в плоский ObjectLayer для Jolt
-    JPH::ObjectLayer objectLayer = Layers::FromCollisionLayer(layer);
+//    JPH::ObjectLayer objectLayer = Layers::FromCollisionLayer(layer);
     
     JPH::BodyCreationSettings settings(shapeResult.Get(),
                                        QuakeToJoltPosition(finalPos),
                                        JPH::Quat::sIdentity(),
                                        motionType,
-                                       objectLayer);
+                                       Layers::TRIGGER);
     
     // Если это аптечка/интерактивная зона — включаем режим сенсора
-    if (isTrigger || (layer & LAYER_TRIGGER))
+    if (isTrigger)
     {
         settings.mIsSensor = true;
+        settings.mCollideKinematicVsNonDynamic = true;
     }
     else
     {

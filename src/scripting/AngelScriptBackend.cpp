@@ -1011,7 +1011,7 @@ namespace {
         if (!activeScene) return false;
         
         RaycastHit result;
-        uint32_t mask = LAYER_PLAYER | LAYER_ENEMY | LAYER_INTERACTIVE | LAYER_STATIC;
+        uint32_t mask = LayerBits::STATIC | LayerBits::INTERACTIVE | LayerBits::CHARACTER_HITBOX;
         activeScene->lineTrace(result, start, dir, distance, ignore, mask);
         
         hit.point = result.hitPosition;

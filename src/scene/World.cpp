@@ -293,66 +293,71 @@ void WorldScene::lineTrace(struct RaycastHit& outHit,
                            Entity* ignoreEntity,
                            uint32_t mask) const
 {
+    glm::vec3 normDir = glm::normalize(direction);
+    
     outHit.bHit = false;
     outHit.fraction = 1.0f;
-    outHit.hitPosition = start + direction * maxDistance;
-    outHit.hitNormal = -direction;
+    outHit.hitPosition = start + normDir * maxDistance;
+    outHit.hitNormal = -normDir;
     outHit.hitEntity = nullptr;
     outHit.hitComponent = nullptr;
     
-    glm::vec3 normDir = glm::normalize(direction);
     glm::vec3 rayVector = normDir * maxDistance;
     JPH::RRayCast joltRay(QuakeToJoltPosition(start), QuakeToJolt(rayVector));
     
     JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> collector;
     JPH::RayCastSettings raySettings;
     
-    // УЛУЧШЕННЫЙ ФИЛЬТР ЛУЧА
-    class CucumberBodyFilter : public JPH::BodyFilter
+    // 1. БЫСТРЫЙ ФИЛЬТР ПО СЛОЯМ (работает на этапе BroadPhase без BodyLock)
+    class MaskObjectLayerFilter final : public JPH::ObjectLayerFilter
     {
     public:
-        uint32_t mMask;
-        const Entity* mIgnoreEntity;
+        explicit MaskObjectLayerFilter(uint32_t mask) : mMask(mask) {}
         
-        CucumberBodyFilter(uint32_t mask, const Entity* ignoreEntity)
-        : mMask(mask), mIgnoreEntity(ignoreEntity) {}
+        bool ShouldCollide(JPH::ObjectLayer inLayer) const override
+        {
+            return (mMask & LayerBits::ToBit(inLayer)) != 0;
+        }
+    private:
+        uint32_t mMask;
+    };
+    
+    // 2. ФИЛЬТР ПО СУЩНОСТИ (вызывается только для тел из разрешенных слоев)
+    class IgnoreEntityBodyFilter final : public JPH::BodyFilter
+    {
+    public:
+        explicit IgnoreEntityBodyFilter(const Entity* ignoreEntity) : mIgnoreEntity(ignoreEntity) {}
         
         bool ShouldCollide(const JPH::BodyID& inBodyID) const override
         {
-            JPH::BodyLockRead lock(PhysicsSystem::Get().GetJolt().GetBodyLockInterface(), inBodyID);
+            if (!mIgnoreEntity)
+                return true;
             
-            if (lock.Succeeded())
+            // Используем NoLock версию или стандартный Lock (в Jolt GetUserData безопасен без лока, если тела не удаляются в этот момент)
+            uint64_t rawUserData = PhysicsSystem::Get().GetJolt().GetBodyInterfaceNoLock().GetUserData(inBodyID);
+            if (rawUserData != 0)
             {
-                const JPH::Body& body = lock.GetBody();
-                
-                // 1. СРАЗУ ИГНОРИРУЕМ СТРЕЛКА (или указанную сущность) по UserData
-                if (mIgnoreEntity && body.GetUserData() != 0)
-                {
-                    auto* userData = reinterpret_cast<const PhysicsUserData*>(body.GetUserData());
-                    if (userData && userData->entity == mIgnoreEntity)
-                    {
-                        return false; // Луч пролетит насквозь
-                    }
-                }
-                
-                // 2. Проверяем битовую маску слоев
-                uint32_t bodyLayerBit = Layers::ToCollisionLayerBit(body.GetObjectLayer());
-                return (mMask & bodyLayerBit) != 0;
+                auto* userData = reinterpret_cast<const PhysicsUserData*>(rawUserData);
+                if (userData && userData->entity == mIgnoreEntity)
+                    return false;
             }
-            
-            return false;
+            return true;
         }
+    private:
+        const Entity* mIgnoreEntity;
     };
     
-    // Передаем mask и ignoreEntity в конструктор фильтра
-    CucumberBodyFilter filter(mask, ignoreEntity);
+    MaskObjectLayerFilter layerFilter(mask);
+    IgnoreEntityBodyFilter bodyFilter(ignoreEntity);
     
-    PhysicsSystem::Get().GetJolt().GetNarrowPhaseQuery().CastRay(joltRay,
+    PhysicsSystem::Get().GetJolt().GetNarrowPhaseQuery().CastRay(
+                                                                 joltRay,
                                                                  raySettings,
                                                                  collector,
                                                                  JPH::BroadPhaseLayerFilter(),
-                                                                 JPH::ObjectLayerFilter(),
-                                                                 filter);
+                                                                 layerFilter,
+                                                                 bodyFilter
+                                                                 );
     
     if (collector.HadHit())
     {
@@ -361,17 +366,17 @@ void WorldScene::lineTrace(struct RaycastHit& outHit,
         outHit.hitPosition = start + normDir * (maxDistance * outHit.fraction);
         
         JPH::BodyLockRead lock(PhysicsSystem::Get().GetJolt().GetBodyLockInterface(), collector.mHit.mBodyID);
-        
         if (lock.Succeeded())
         {
             const JPH::Body& body = lock.GetBody();
             
+            // Переводим нормаль обратно из координат Jolt в координаты Quake!
             JPH::Vec3 joltNormal = body.GetWorldSpaceSurfaceNormal(collector.mHit.mSubShapeID2, joltRay.GetPointOnRay(outHit.fraction));
             outHit.hitNormal = glm::vec3(joltNormal.GetX(), joltNormal.GetY(), joltNormal.GetZ());
             
             if (body.GetUserData() != 0)
             {
-                auto* userData = reinterpret_cast<PhysicsUserData*>(body.GetUserData());
+                auto* userData = reinterpret_cast<const PhysicsUserData*>(body.GetUserData());
                 if (userData)
                 {
                     outHit.hitEntity = userData->entity;

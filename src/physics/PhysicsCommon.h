@@ -53,25 +53,6 @@ struct PhysicsUserData {
     Component* component = nullptr;
 };
 
-enum CollisionLayer : uint32_t
-{
-    LAYER_PLAYER        = 1 << 0, // Игрок
-    LAYER_ENEMY         = 1 << 1, // Все NPC
-    LAYER_PROJECTILE    = 1 << 2, // Летящие ракеты, плазма, гранаты
-    LAYER_TRIGGER       = 1 << 3, // Интерактивные зоны (аптечки, триггерные двери, зоны урона)
-    LAYER_INTERACTIVE   = 1 << 4, // Двигающиеся платформы, разрушаемые ящики, двери-сущности
-    LAYER_STATIC        = 1 << 5  // Статичная BSP карта мира
-};
-
-namespace PhysicsMask
-{
-    const uint32_t PlayerMovement = LAYER_ENEMY | LAYER_INTERACTIVE;
-    const uint32_t NPCMovement    = LAYER_PLAYER | LAYER_ENEMY | LAYER_INTERACTIVE;
-    const uint32_t Shooting       = LAYER_PLAYER | LAYER_ENEMY | LAYER_INTERACTIVE;
-    const uint32_t NPCSight       = LAYER_PLAYER | LAYER_INTERACTIVE;
-    const uint32_t PlayerRocket   = LAYER_ENEMY | LAYER_INTERACTIVE;
-}
-
 struct RaycastHit
 {
     bool bHit = false;             // Было ли попадание?
@@ -82,100 +63,120 @@ struct RaycastHit
     Component* hitComponent = nullptr; // Компонент коллизии, если попали в динамику
 };
 
-// Преобразуем битовые слои в плоские индексы Jolt (Object Layers)
 namespace Layers {
-    static constexpr JPH::ObjectLayer STATIC      = 0;
-    static constexpr JPH::ObjectLayer PLAYER      = 1;
-    static constexpr JPH::ObjectLayer ENEMY       = 2;
-    static constexpr JPH::ObjectLayer PROJECTILE  = 3;
-    static constexpr JPH::ObjectLayer TRIGGER     = 4;
-    static constexpr JPH::ObjectLayer INTERACTIVE = 5;
-    static constexpr JPH::ObjectLayer NUM_LAYERS  = 6;
+    static constexpr JPH::ObjectLayer STATIC                = 0; // Статика мира
+    static constexpr JPH::ObjectLayer CHARACTER_MOVEMENT    = 1; // Для ExtendedUpdate
+    static constexpr JPH::ObjectLayer CHARACTER_HITBOX      = 2; // Для mInnerBodyLayer
+    static constexpr JPH::ObjectLayer INTERACTIVE           = 3; // Двери, платформы, разрушаемые ящики
+    static constexpr JPH::ObjectLayer PROJECTILE            = 4; // Физические снаряды (ракеты, гранаты, плазма)
+    static constexpr JPH::ObjectLayer TRIGGER               = 5; // Аптечки, зоны урона, триггеры скриптов
+    static constexpr JPH::ObjectLayer DEBRIS                = 6; // осколки ящиков, гильзы, рэгдоллы
+    static constexpr JPH::ObjectLayer NUM_LAYERS            = 7;
+}
+
+namespace LayerBits {
+    constexpr uint32_t ToBit(JPH::ObjectLayer layer) { return 1u << layer; }
     
-    // Вспомогательные функции перевода
-    inline JPH::ObjectLayer FromCollisionLayer(uint32_t layerBit) {
-        if (layerBit & LAYER_PLAYER)      return PLAYER;
-        if (layerBit & LAYER_ENEMY)       return ENEMY;
-        if (layerBit & LAYER_PROJECTILE)  return PROJECTILE;
-        if (layerBit & LAYER_TRIGGER)     return TRIGGER;
-        if (layerBit & LAYER_INTERACTIVE) return INTERACTIVE;
-        return STATIC;
-    }
-    
-    inline uint32_t ToCollisionLayerBit(JPH::ObjectLayer layer) {
-        switch (layer) {
-            case PLAYER:      return LAYER_PLAYER;
-            case ENEMY:       return LAYER_ENEMY;
-            case PROJECTILE:  return LAYER_PROJECTILE;
-            case TRIGGER:     return LAYER_TRIGGER;
-            case INTERACTIVE: return LAYER_INTERACTIVE;
-            default:          return LAYER_STATIC;
-        }
-    }
-    
-    // Дефолтные маски столкновений
-    inline uint32_t GetDefaultMask(JPH::ObjectLayer layer) {
-        switch (layer) {
-            case STATIC:      return LAYER_PLAYER | LAYER_ENEMY | LAYER_PROJECTILE | LAYER_INTERACTIVE;
-            case PLAYER:      return LAYER_STATIC | LAYER_ENEMY | LAYER_PROJECTILE | LAYER_TRIGGER | LAYER_INTERACTIVE;
-            case ENEMY:       return LAYER_STATIC | LAYER_PLAYER | LAYER_PROJECTILE | LAYER_TRIGGER | LAYER_INTERACTIVE;
-            case PROJECTILE:  return LAYER_STATIC | LAYER_PLAYER | LAYER_ENEMY | LAYER_INTERACTIVE;
-            case TRIGGER:     return LAYER_PLAYER;
-            case INTERACTIVE: return LAYER_STATIC | LAYER_PLAYER | LAYER_ENEMY | LAYER_PROJECTILE | LAYER_INTERACTIVE;
-            default:          return 0xFFFFFFFF;
-        }
-    }
+    static constexpr uint32_t STATIC                = ToBit(Layers::STATIC);
+    static constexpr uint32_t CHARACTER_MOVEMENT    = ToBit(Layers::CHARACTER_MOVEMENT);
+    static constexpr uint32_t CHARACTER_HITBOX      = ToBit(Layers::CHARACTER_HITBOX);
+    static constexpr uint32_t INTERACTIVE           = ToBit(Layers::INTERACTIVE);
+    static constexpr uint32_t PROJECTILE            = ToBit(Layers::PROJECTILE);
+    static constexpr uint32_t TRIGGER               = ToBit(Layers::TRIGGER);
+    static constexpr uint32_t DEBRIS                = ToBit(Layers::DEBRIS);
+    static constexpr uint32_t ALL                   = 0xFFFFFFFF;
 }
 
 namespace BroadPhaseLayers {
-    static constexpr JPH::BroadPhaseLayer STATIC(0);
-    static constexpr JPH::BroadPhaseLayer DYNAMIC(1);
-    static constexpr JPH::BroadPhaseLayer TRIGGER(2);
-    static constexpr uint32_t NUM_LAYERS = 3;
+    static constexpr JPH::BroadPhaseLayer NON_MOVING(0);
+    static constexpr JPH::BroadPhaseLayer MOVING(1);
+    static constexpr uint32_t NUM_LAYERS = 2;
 }
 
 class BPLayerInterfaceImpl final : public JPH::BroadPhaseLayerInterface {
 public:
     BPLayerInterfaceImpl() {
-        mObjectToBroadPhase[Layers::STATIC]      = BroadPhaseLayers::STATIC;
-        mObjectToBroadPhase[Layers::PLAYER]      = BroadPhaseLayers::DYNAMIC;
-        mObjectToBroadPhase[Layers::ENEMY]       = BroadPhaseLayers::DYNAMIC;
-        mObjectToBroadPhase[Layers::PROJECTILE]  = BroadPhaseLayers::DYNAMIC;
-        mObjectToBroadPhase[Layers::TRIGGER]     = BroadPhaseLayers::TRIGGER;
-        mObjectToBroadPhase[Layers::INTERACTIVE] = BroadPhaseLayers::DYNAMIC;
+        mObjectToBroadPhase[Layers::STATIC]                 = BroadPhaseLayers::NON_MOVING;
+        mObjectToBroadPhase[Layers::CHARACTER_MOVEMENT]     = BroadPhaseLayers::MOVING;
+        mObjectToBroadPhase[Layers::CHARACTER_HITBOX]       = BroadPhaseLayers::MOVING;
+        mObjectToBroadPhase[Layers::INTERACTIVE]            = BroadPhaseLayers::MOVING;
+        mObjectToBroadPhase[Layers::PROJECTILE]             = BroadPhaseLayers::MOVING;
+        mObjectToBroadPhase[Layers::TRIGGER]                = BroadPhaseLayers::MOVING;
+        mObjectToBroadPhase[Layers::DEBRIS]                 = BroadPhaseLayers::MOVING;
     }
+    
     uint32_t GetNumBroadPhaseLayers() const override { return BroadPhaseLayers::NUM_LAYERS; }
     JPH::BroadPhaseLayer GetBroadPhaseLayer(JPH::ObjectLayer inLayer) const override { return mObjectToBroadPhase[inLayer]; }
+    
 #if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
     const char* GetBroadPhaseLayerName(JPH::BroadPhaseLayer inLayer) const override {
-        if (inLayer == BroadPhaseLayers::STATIC) return "STATIC";
-        if (inLayer == BroadPhaseLayers::DYNAMIC) return "DYNAMIC";
-        if (inLayer == BroadPhaseLayers::TRIGGER) return "TRIGGER";
+        if (inLayer == BroadPhaseLayers::NON_MOVING) return "NON_MOVING";
+        if (inLayer == BroadPhaseLayers::MOVING)     return "MOVING";
         return "INVALID";
     }
 #endif
+    
 private:
     JPH::BroadPhaseLayer mObjectToBroadPhase[Layers::NUM_LAYERS];
 };
 
 // Фильтр: какие слои могут сталкиваться друг с другом
-class ObjectLayerPairFilterImpl : public JPH::ObjectLayerPairFilter {
+class ObjectLayerPairFilterImpl final : public JPH::ObjectLayerPairFilter
+{
 public:
-    bool ShouldCollide(JPH::ObjectLayer inLayer1, JPH::ObjectLayer inLayer2) const override {
-        uint32_t bit1 = Layers::ToCollisionLayerBit(inLayer1);
-        uint32_t bit2 = Layers::ToCollisionLayerBit(inLayer2);
-        
-        // Проверяем, разрешено ли слою 1 сталкиваться с битовой маской слоя 2, и наоборот
-        return (Layers::GetDefaultMask(inLayer1) & bit2) && (Layers::GetDefaultMask(inLayer2) & bit1);
+    bool ShouldCollide(JPH::ObjectLayer inLayer1, JPH::ObjectLayer inLayer2) const override
+    {
+        switch (inLayer1)
+        {
+            case Layers::STATIC:
+                return inLayer2 == Layers::CHARACTER_MOVEMENT || inLayer2 == Layers::INTERACTIVE || inLayer2 == Layers::PROJECTILE || inLayer2 == Layers::DEBRIS;
+                
+            case Layers::CHARACTER_MOVEMENT:
+                return inLayer2 == Layers::STATIC || inLayer2 == Layers::INTERACTIVE || inLayer2 == Layers::CHARACTER_HITBOX || inLayer2 == Layers::TRIGGER;
+                
+            case Layers::CHARACTER_HITBOX:
+                return inLayer2 == Layers::TRIGGER || inLayer2 == Layers::PROJECTILE;
+                
+            case Layers::INTERACTIVE:
+                return inLayer2 == Layers::STATIC || inLayer2 == Layers::INTERACTIVE || inLayer2 == Layers::PROJECTILE || inLayer2 == Layers::DEBRIS;
+                
+            case Layers::PROJECTILE:
+                return inLayer2 == Layers::STATIC || inLayer2 == Layers::CHARACTER_HITBOX || inLayer2 == Layers::INTERACTIVE;
+                
+            case Layers::TRIGGER:
+                return inLayer2 == Layers::CHARACTER_MOVEMENT;
+                
+            case Layers::DEBRIS:
+                return inLayer2 == Layers::STATIC || inLayer2 == Layers::INTERACTIVE;
+                
+            default:
+                return false;
+        }
     }
 };
 
-class ObjectVsBroadPhaseLayerFilterImpl : public JPH::ObjectVsBroadPhaseLayerFilter {
+class ObjectVsBroadPhaseLayerFilterImpl final : public JPH::ObjectVsBroadPhaseLayerFilter {
 public:
     bool ShouldCollide(JPH::ObjectLayer inLayer1, JPH::BroadPhaseLayer inLayer2) const override {
-        if (inLayer1 == Layers::STATIC) return inLayer2 == BroadPhaseLayers::DYNAMIC;
-        if (inLayer2 == BroadPhaseLayers::STATIC) return inLayer1 != Layers::TRIGGER;
-        if (inLayer1 == Layers::TRIGGER) return inLayer2 == BroadPhaseLayers::DYNAMIC;
-        return true;
+        switch (inLayer1) {
+            case Layers::STATIC:
+                // Статика проверяется только против движущихся объектов (никогда против другой статики)
+                return inLayer2 == BroadPhaseLayers::MOVING;
+                
+            case Layers::CHARACTER_HITBOX:
+            case Layers::TRIGGER:
+                // Хитбоксам персонажей и триггерам не нужно проверяться со статической картой в BroadPhase
+                return inLayer2 == BroadPhaseLayers::MOVING;
+                
+            case Layers::CHARACTER_MOVEMENT:
+            case Layers::INTERACTIVE:
+            case Layers::PROJECTILE:
+            case Layers::DEBRIS:
+                // Всем остальным нужно видеть и статический пол (NON_MOVING), и платформы/объекты (MOVING)
+                return true;
+                
+            default:
+                return false;
+        }
     }
 };

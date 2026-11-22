@@ -61,8 +61,7 @@ void PhysicsContactListener::OnContactAdded(const JPH::CharacterVirtual* inChara
             {
                 pushDirection = pushDirection.Normalized();
                 
-                // Сила толчка. Подберите значение под массу ваших ящиков
-                float pushForce = 1200.0f;// * QUAKE_UNITS_TO_METERS;
+                float pushForce = 300.0f;// * QUAKE_UNITS_TO_METERS;
                 JPH::Vec3 impulse = pushDirection * pushForce;
                 
                 bodyInterface.AddImpulse(inContact.mBodyB, impulse, inContact.mPosition);
