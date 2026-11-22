@@ -8,7 +8,7 @@
 #include "PhysicsContactListener.h"
 
 #include "PhysicsSystem.h"
-#include "components/CollisionComponent.h"
+#include "components/ColliderComponent.h"
 
 void PhysicsContactListener::OnContactAdded(const JPH::CharacterVirtual* inCharacter,
                                             const JPH::CharacterContact& inContact,
@@ -25,7 +25,7 @@ void PhysicsContactListener::OnContactAdded(const JPH::CharacterVirtual* inChara
         auto* userData2 = reinterpret_cast<PhysicsUserData*>(body2->GetUserData());
         if (userData2 && userData2->component)
         {
-            auto* collisionComp = static_cast<CollisionComponent*>(userData2->component);
+            auto* collisionComp = static_cast<ColliderComponent*>(userData2->component);
             
             // Получаем сущность игрока из UserData самого CharacterVirtual
             auto* characterUserData = reinterpret_cast<PhysicsUserData*>(inCharacter->GetUserData());
@@ -82,7 +82,7 @@ void PhysicsContactListener::OnContactRemoved(const JPH::CharacterVirtual* inCha
         auto* userData2 = reinterpret_cast<PhysicsUserData*>(body2->GetUserData());
         if (userData2 && userData2->component)
         {
-            auto* collisionComp = static_cast<CollisionComponent*>(userData2->component);
+            auto* collisionComp = static_cast<ColliderComponent*>(userData2->component);
             auto* characterUserData = reinterpret_cast<PhysicsUserData*>(inCharacter->GetUserData());
             
             if (characterUserData && characterUserData->entity)

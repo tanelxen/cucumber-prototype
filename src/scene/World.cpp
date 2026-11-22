@@ -10,7 +10,7 @@
 
 #include "Entity.h"
 
-#include "components/CollisionComponent.h"
+#include "components/ColliderComponent.h"
 #include "components/CameraComponent.h"
 #include "level/Level.h"
 #include "components/RigidbodyComponent.h"
@@ -61,12 +61,12 @@ void WorldScene::update(float dt)
             }
         }
         
-        // 2. Извлекаем результаты симуляции Jolt обратно в наши Transform компоненты
-        for (auto* component : m_globalColliders) {
-            if (component && component->enabled && !component->isTrigger) {
-                component->SyncPhysicsToTransform();
-            }
-        }
+//        // 2. Извлекаем результаты симуляции Jolt обратно в наши Transform компоненты
+//        for (auto* component : m_globalColliders) {
+//            if (component && component->enabled && !component->isTrigger) {
+//                component->SyncPhysicsToTransform();
+//            }
+//        }
         
         // 3. Стандартное обновление скриптов/компонентов
         for (auto* component : m_globalUpdatables)
@@ -210,7 +210,7 @@ void WorldScene::registerComponent(Component *component)
     }
     
     // Регистрируем коллайдеры в выделенный список
-    if (auto* collider = dynamic_cast<CollisionComponent*>(component)) {
+    if (auto* collider = dynamic_cast<ColliderComponent*>(component)) {
         m_globalColliders.push_back(collider);
     }
     
@@ -234,7 +234,7 @@ void WorldScene::unregisterComponent(Component *component)
     
     // Удаляем из списка коллайдеров
     // А нужен ли тут dynamic_cast???
-    if (auto* collider = dynamic_cast<CollisionComponent*>(component)) {
+    if (auto* collider = dynamic_cast<ColliderComponent*>(component)) {
         m_globalColliders.erase(std::remove(m_globalColliders.begin(), m_globalColliders.end(), collider), m_globalColliders.end());
     }
     

@@ -21,7 +21,7 @@ class Viewport;
 
 class Entity;
 class Component;
-class CollisionComponent;
+class ColliderComponent;
 class CameraComponent;
 class Level;
 
@@ -94,7 +94,7 @@ public:
 private:
     std::vector<Component*> m_globalUpdatables;
     std::vector<Component*> m_allComponents;
-    std::vector<CollisionComponent*> m_globalColliders;
+    std::vector<ColliderComponent*> m_globalColliders;
     
     void cleanupDeadComponents();
     void cleanupDeadEntities();

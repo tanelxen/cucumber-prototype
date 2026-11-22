@@ -12,7 +12,7 @@
 #include "components/AnimatorComponent.h"
 #include "components/TransformComponent.h"
 #include "components/MovementComponent.h"
-#include "components/CollisionComponent.h"
+#include "components/ColliderComponent.h"
 #include "components/LightComponent.h"
 
 
@@ -683,7 +683,7 @@ void RegisterMovementComponent(asIScriptEngine* engine)
 }
 
 // Посредник для установки коллбэка из скрипта
-static void SetOnTriggerEnter(CollisionComponent* collider, asIScriptFunction* asFunc)
+static void SetOnTriggerEnter(ColliderComponent* collider, asIScriptFunction* asFunc)
 {
     if (!collider) return;
     
@@ -706,7 +706,7 @@ static void SetOnTriggerEnter(CollisionComponent* collider, asIScriptFunction* a
 void RegisterCollisionComponent(asIScriptEngine* engine)
 {
     engine->RegisterObjectType("CollisionComponent", 0, asOBJ_REF | asOBJ_NOCOUNT);
-    engine->RegisterObjectProperty("CollisionComponent", "bool enabled", asOFFSET(CollisionComponent, enabled));
+    engine->RegisterObjectProperty("CollisionComponent", "bool enabled", asOFFSET(ColliderComponent, enabled));
 }
 
 static void Entity_GetScript_Generic(asIScriptGeneric *gen)
@@ -759,7 +759,7 @@ void RegisterEntity(asIScriptEngine* engine)
                                  asCALL_THISCALL);
 
     engine->RegisterObjectMethod("Entity", "CollisionComponent@ GetCollider()",
-                                 asMETHODPR(Entity, getComponent<CollisionComponent>, (), CollisionComponent*),
+                                 asMETHODPR(Entity, getComponent<ColliderComponent>, (), ColliderComponent*),
                                  asCALL_THISCALL);
 
     engine->RegisterObjectMethod("Entity", "LightComponent@ GetLight()",

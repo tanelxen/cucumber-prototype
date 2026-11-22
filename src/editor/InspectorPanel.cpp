@@ -15,7 +15,7 @@
 #include "scene/Entity.h"
 #include "scene/World.h"
 #include "scene/SceneManager.h"
-#include "components/CollisionComponent.h"
+#include "components/ColliderComponent.h"
 #include "components/MovementComponent.h"
 #include "components/CameraComponent.h"
 #include "components/ScriptComponent.h"
@@ -233,7 +233,7 @@ void InspectorPanel::DrawNormalEntityComponents(Entity* entity)
         if (ImGui::MenuItem("Light"))           { m_entity->addComponent<LightComponent>(); }
         if (ImGui::MenuItem("Camera"))          { m_entity->addComponent<CameraComponent>(); }
         if (ImGui::MenuItem("Movement"))        { m_entity->addComponent<MovementComponent>(); }
-        if (ImGui::MenuItem("Collision"))       { m_entity->addComponent<CollisionComponent>(); }
+        if (ImGui::MenuItem("Collision"))       { m_entity->addComponent<ColliderComponent>(); }
         if (ImGui::MenuItem("RigidBody"))       { m_entity->addComponent<RigidbodyComponent>(); }
         
         if (ImGui::BeginMenu("Scripts"))

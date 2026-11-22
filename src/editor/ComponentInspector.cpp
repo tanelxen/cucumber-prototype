@@ -18,7 +18,7 @@
 
 #include "components/TransformComponent.h"
 #include "components/RigidbodyComponent.h"
-#include "components/CollisionComponent.h"
+#include "components/ColliderComponent.h"
 #include "components/MovementComponent.h"
 #include "components/AnimatorComponent.h"
 #include "components/CameraComponent.h"
@@ -56,7 +56,7 @@ void ComponentInspector::Render(Component* component, InspectorPanel* panel)
     else if (id == typeid(AudioComponent)) icon = ICON_MDI_VOLUME_HIGH;
     else if (id == typeid(ScriptComponent)) icon = ICON_MDI_SCRIPT_TEXT_OUTLINE;
     else if (id == typeid(MovementComponent)) icon = ICON_MDI_RUN;
-    else if (id == typeid(CollisionComponent)) icon = ICON_MDI_CUBE_OUTLINE;
+    else if (id == typeid(ColliderComponent)) icon = ICON_MDI_CUBE_OUTLINE;
     else if (id == typeid(RigidbodyComponent)) icon = ICON_MDI_WEIGHT;
     else if (id == typeid(LightComponent)) icon = ICON_MDI_LIGHTBULB;
     else if (id == typeid(CameraComponent)) icon = ICON_MDI_CAMERA_OUTLINE;
@@ -523,30 +523,66 @@ void DrawLevelInspector(Level* comp)
     }
 }
 
-static void DrawCollisionComponent(CollisionComponent* comp)
+static void DrawCollisionComponent(ColliderComponent* comp)
 {
-    //    ImGui::DragFloat3("Mins", &comp->m_mins.x, 1.f);
-    //    ImGui::DragFloat3("Maxs", &comp->m_maxs.x, 1.f);
+    DrawVec3Control("Shape Offset", comp->centerOffset, 0.0f, 100.0f);
+    DrawVec3Control("Half Extents", comp->boxHalfExtents, -16.0f, 100.0f);
     
-    DrawVec3Control("Min Bounds", comp->m_mins, -16.0f, 100.0f);
-    DrawVec3Control("Max Bounds", comp->m_maxs,  16.0f, 100.0f);
+    const char* items[] = {
+        "Static",
+        "Character Movement",
+        "Character Hitbox",
+        "Interactive",
+        "Projectile",
+        "Trigger",
+        "Debris"
+    };
     
-    ImGui::Separator();
+    int layer = comp->layer;
     
-    DrawCollisionBits("Layer", comp->layer);
-    //    DrawCollisionBits("Mask (С чем сталкивается)", comp->collisionMask);
-    
-    ImGui::Separator();
-    
-    ImGui::Checkbox("Trigger", &comp->isTrigger);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Layer");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(120);
+    if (ImGui::Combo("##Layer", &layer, items, IM_ARRAYSIZE(items))) comp->layer = layer;
 }
 
 static void DrawRigidbodyComponent(RigidbodyComponent* comp)
 {
-    //    ImGui::DragFloat3("Mins", &comp->m_mins.x, 1.f);
-    //    ImGui::DragFloat3("Maxs", &comp->m_maxs.x, 1.f);
+    static constexpr const char* typeNames[] = {
+        "Dynamic",
+        "Kinematic",
+    };
+    int type = static_cast<int>(comp->bodyType);
     
-    DrawVec3Control("Half Extents", comp->boxHalfExtents, -16.0f, 100.0f);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Type");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(120);
+    if (ImGui::Combo("##bodyType", &type, typeNames, IM_ARRAYSIZE(typeNames)))
+    {
+        comp->bodyType = static_cast<PhysicsBodyType>(type);
+    }
+    
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Restitution");
+    ImGui::SameLine();
+    ImGui::DragFloat("##restitution", &comp->restitution, 0.1f, 0.0f, 1.0f, "%.1f");
+    
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Friction");
+    ImGui::SameLine();
+    ImGui::DragFloat("##friction", &comp->friction, 0.1f, 0.0f, 1.0f, "%.1f");
+    
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Mass");
+    ImGui::SameLine();
+    ImGui::DragFloat("##mass", &comp->mass, 0.5f, 0.0f, 1000.0f, "%.1f");
+    
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Gravity factor");
+    ImGui::SameLine();
+    ImGui::DragFloat("##gravityFactor", &comp->gravityFactor, 0.1f, 0.0f, 10.0f, "%.1f");
 }
 
 static void DrawAudioDetails(AudioComponent* component)
@@ -865,8 +901,8 @@ void RegisterComponentsUI() {
         ImGui::DragFloat("Walk Speed##Movement", &comp->m_forwardspeed, 10.f, 0.0f, 1000.0f, "%.0f");
     });
     
-    inspector.Register<CollisionComponent>("Collision", [](Component* c, InspectorPanel* p) {
-        auto* comp = static_cast<CollisionComponent*>(c);
+    inspector.Register<ColliderComponent>("Collision", [](Component* c, InspectorPanel* p) {
+        auto* comp = static_cast<ColliderComponent*>(c);
         DrawCollisionComponent(comp);
     });
     

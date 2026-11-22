@@ -13,7 +13,7 @@
 #include "Entity.h"
 #include "ExposedProperty.h"
 #include "components/TransformComponent.h"
-#include "components/CollisionComponent.h"
+#include "components/ColliderComponent.h"
 #include "components/MovementComponent.h"
 #include "components/AnimatorComponent.h"
 #include "components/ScriptComponent.h"
@@ -595,9 +595,9 @@ void SceneSerializer::DeserializeEntity(const nlohmann::json& entityJson, Entity
         {
             newComp = entity->addComponent<MovementComponent>();
         }
-        else if (compName == "CollisionComponent")
+        else if (compName == "ColliderComponent")
         {
-            newComp = entity->addComponent<CollisionComponent>();
+            newComp = entity->addComponent<ColliderComponent>();
         }
         else if (compName == "LightComponent")
         {

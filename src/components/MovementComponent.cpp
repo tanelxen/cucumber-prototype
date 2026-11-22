@@ -12,7 +12,6 @@
 #include "renderer/GizmoRender.h"
 #include "physics/PhysicsSystem.h"
 #include "physics/PhysicsContactListener.h"
-#include "CollisionComponent.h"
 
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
@@ -173,18 +172,6 @@ void MovementComponent::update(float dt)
     updateSettings.mWalkStairsStepUp = m_character->GetUp() * (18.0f * QUAKE_UNITS_TO_METERS);
     updateSettings.mStickToFloorStepDown = -m_character->GetUp() * (18.0f * QUAKE_UNITS_TO_METERS);
     
-//    IgnoreSelfEntityFilter myFilter(owner, PhysicsSystem::Get().GetJolt());
-//    
-//    // 6. Вызываем физическое обновление позиции персонажа (с расчетом коллизий со стенами)
-//    m_character->ExtendedUpdate(dt,
-//                                JPH::Vec3::sZero(),
-//                                updateSettings,
-//                                PhysicsSystem::Get().GetJolt().GetDefaultBroadPhaseLayerFilter(Layers::CHARACTER),
-//                                PhysicsSystem::Get().GetJolt().GetDefaultLayerFilter(Layers::CHARACTER),
-//                                myFilter,
-//                                JPH::ShapeFilter(),
-//                                *PhysicsSystem::Get().GetTempAllocator());
-    
     JPH::IgnoreSingleBodyFilter ignoreSelfFilter(m_character->GetInnerBodyID());
     
     m_character->ExtendedUpdate(dt,
@@ -202,12 +189,6 @@ void MovementComponent::update(float dt)
     
     // Зануляем ввод для следующего кадра
     m_inputVector = { 0.0f, 0.0f, 0.0f };
-    
-//    if (auto* collision = owner->getComponent<CollisionComponent>())
-//    {
-//        // Двигаем хитбокс вслед за CharacterVirtual
-//        collision->SyncTransformToPhysics();
-//    }
 }
 
 void MovementComponent::HandleGroundAndFriction(float dt)
