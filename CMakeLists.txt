@@ -79,8 +79,8 @@ set(SRC_COMPONENTS
     src/components/CameraComponent.h
     src/components/MovementComponent.cpp
     src/components/MovementComponent.h
-    src/components/CollisionComponent.cpp
-    src/components/CollisionComponent.h
+    src/components/ColliderComponent.cpp
+    src/components/ColliderComponent.h
     src/components/RigidbodyComponent.cpp
     src/components/RigidbodyComponent.h
     src/components/LightComponent.cpp

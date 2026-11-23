@@ -30,44 +30,6 @@ static constexpr float cl_stop_speed = 200.0f;
 static const glm::vec3 player_mins = { -15.0f, 0.0f, -15.0f };
 static const glm::vec3 player_maxs = { 15.0f, 72.0f, 15.0f };
 
-class IgnoreSelfBodyFilter : public JPH::BodyFilter
-{
-public:
-    IgnoreSelfBodyFilter(JPH::BodyID inSelfID) : mSelfID(inSelfID) {}
-    bool ShouldCollide(const JPH::BodyID& inBodyID) const override { return inBodyID != mSelfID; }
-private:
-    JPH::BodyID mSelfID;
-};
-
-class IgnoreSelfEntityFilter : public JPH::BodyFilter {
-public:
-    // Передаем ссылку на саму PhysicsSystem, чтобы иметь доступ к Lock-интерфейсу
-    IgnoreSelfEntityFilter(const Entity* inSelfEntity, JPH::PhysicsSystem& inPhysicsSystem)
-    : mSelfEntity(inSelfEntity), mPhysicsSystem(inPhysicsSystem) {}
-    
-    bool ShouldCollide(const JPH::BodyID& inBodyID) const override {
-        if (mSelfEntity == nullptr) return true;
-        
-        // В Jolt получение тела происходит через Lock-интерфейс для безопасного чтения
-        // SharedLock обеспечивает многопоточную безопасность, если Jolt работает в фоне
-        JPH::BodyLockRead lock(mPhysicsSystem.GetBodyLockInterface(), inBodyID);
-        if (lock.Succeeded())
-        {
-            const JPH::Body& body = lock.GetBody();
-            auto* userData = reinterpret_cast<const PhysicsUserData*>(body.GetUserData());
-            
-            if (userData && userData->entity == mSelfEntity) {
-                return false; // Игнорируем тела, принадлежащие этой же сущности
-            }
-        }
-        
-        return true;
-    }
-private:
-    const Entity* mSelfEntity;
-    JPH::PhysicsSystem& mPhysicsSystem;
-};
-
 MovementComponent::MovementComponent() : Component(Flags::RequiresUpdate) {}
 
 MovementComponent::~MovementComponent()

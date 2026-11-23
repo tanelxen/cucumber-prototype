@@ -321,21 +321,39 @@ Entity* Entity::findEntityByPath(const std::string& path) const
 std::string Entity::getPathRelativeTo(const Entity* root) const
 {
     if (this == root) return ".";
-    
-    std::vector<std::string> pathParts;
-    const Entity* current = this;
-    
-    while (current && current != root) {
-        pathParts.push_back(current->m_name);
-        current = current->parent;
+
+    std::vector<const Entity*> rootAncestors;
+    for (const Entity* current = root; current; current = current->parent)
+        rootAncestors.push_back(current);
+
+    const Entity* commonAncestor = this;
+    while (commonAncestor &&
+           std::find(rootAncestors.begin(), rootAncestors.end(), commonAncestor) == rootAncestors.end())
+    {
+        commonAncestor = commonAncestor->parent;
     }
-    
-    // Собираем путь в правильном порядке (от корня к ребенку)
-    std::string result = "";
-    for (auto it = pathParts.rbegin(); it != pathParts.rend(); ++it) {
+
+    if (!commonAncestor) return {};
+
+    std::vector<std::string> pathParts;
+    for (const Entity* current = this; current != commonAncestor; current = current->parent)
+        pathParts.push_back(current->m_name);
+
+    size_t parentSteps = 0;
+    for (const Entity* current = root; current != commonAncestor; current = current->parent)
+        ++parentSteps;
+
+    std::string result;
+    for (size_t i = 0; i < parentSteps; ++i)
+    {
+        if (!result.empty()) result += "/";
+        result += "..";
+    }
+    for (auto it = pathParts.rbegin(); it != pathParts.rend(); ++it)
+    {
         if (!result.empty()) result += "/";
         result += *it;
     }
-    
-    return result;
+
+    return result.empty() ? "." : result;
 }

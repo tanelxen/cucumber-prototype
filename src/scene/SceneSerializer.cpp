@@ -338,8 +338,7 @@ bool SceneSerializer::SavePrefabSource(WorldScene* scene, Entity* rootEntity, co
     return SavePrefab(scene, rootEntity, savePath, false);
 }
 
-bool SceneSerializer::SavePrefab(WorldScene* scene, Entity* rootEntity, const std::string& savePath,
-                                 bool markAsInstance)
+bool SceneSerializer::SavePrefab(WorldScene* scene, Entity* rootEntity, const std::string& savePath, bool markAsInstance)
 {
     if (!rootEntity) return false;
     
@@ -355,8 +354,7 @@ bool SceneSerializer::SavePrefab(WorldScene* scene, Entity* rootEntity, const st
         propertyJson["display_name"] = exposed.displayName;
         propertyJson["component_type"] = exposed.targetComponent->getTypeName();
         propertyJson["property_name"] = exposed.propertyName;
-        propertyJson["target_path"] =
-            exposed.targetComponent->owner->getPathRelativeTo(rootEntity);
+        propertyJson["target_path"] = exposed.targetComponent->owner->getPathRelativeTo(rootEntity);
         exposedProperties.push_back(std::move(propertyJson));
     }
     prefabJson["exposed_properties"] = std::move(exposedProperties);
@@ -398,7 +396,10 @@ bool SceneSerializer::SavePrefab(WorldScene* scene, Entity* rootEntity, const st
             nlohmann::json compNode;
             compNode["type"] = comp->getTypeName();
             nlohmann::json compData = nlohmann::json::object();
-            comp->save(compData); // Пишет полные данные
+            if (auto* script = dynamic_cast<ScriptComponent*>(comp.get()))
+                script->saveForPrefab(compData, rootEntity);
+            else
+                comp->save(compData);
             compNode["data"] = compData;
             componentsArray.push_back(compNode);
         }

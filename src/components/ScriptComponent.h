@@ -44,6 +44,7 @@ public:
     void update(float dt) override;
     
     void save(nlohmann::json& j) const override;
+    void saveForPrefab(nlohmann::json& j, const Entity* prefabRoot) const;
     void load(const nlohmann::json& j) override;
     
     IScriptInstance* getScriptInstance() const { return m_scriptInstance.get(); }
@@ -54,7 +55,8 @@ public:
     bool clearPropertyReference(const std::string& name);
     
 private:
-    nlohmann::json getStateSnapshot() const;
+    nlohmann::json getPropertyValue(const std::string& name, const Entity* prefabRoot) const;
+    nlohmann::json getStateSnapshot(const Entity* prefabRoot = nullptr) const;
     void loadScriptStateFromValues(const nlohmann::json& snapshot);
     std::unique_ptr<IScriptInstance> m_scriptInstance;
 };

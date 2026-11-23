@@ -22,7 +22,6 @@ public:
     
     // Главные внешние методы для работы со сценой
     static bool SaveScene(const WorldScene* scene, const std::string& filename);
-//    static bool LoadScene(WorldScene* scene, const std::string& filename);
     
     static bool SaveSceneToMemory(const WorldScene* scene, nlohmann::json& outJson);
     static bool LoadSceneFromMemory(WorldScene* scene, const nlohmann::json& inJson);
@@ -37,8 +36,7 @@ public:
     static void InitializePrefabComponents(Entity* rootEntity);
     
 private:
-    static bool SavePrefab(WorldScene* scene, Entity* rootEntity, const std::string& savePath,
-                           bool markAsInstance);
+    static bool SavePrefab(WorldScene* scene, Entity* rootEntity, const std::string& savePath, bool markAsInstance);
     static void DeserializeEntity(const nlohmann::json& entityJson, Entity* entity);
     static void HotReloadPrefabInstance(WorldScene* levelScene, Entity* rootEntity);
 };

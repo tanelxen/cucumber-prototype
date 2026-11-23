@@ -52,6 +52,12 @@ const std::vector<ScriptPropertyDescriptor>& ScriptComponent::getScriptPropertie
 
 nlohmann::json ScriptComponent::getPropertyValue(const std::string& name) const
 {
+    return getPropertyValue(name, nullptr);
+}
+
+nlohmann::json ScriptComponent::getPropertyValue(
+    const std::string& name, const Entity* prefabRoot) const
+{
     if (!m_scriptInstance) return nullptr;
     for (const ScriptPropertyDescriptor& property : m_scriptInstance->getProperties())
     {
@@ -63,7 +69,31 @@ nlohmann::json ScriptComponent::getPropertyValue(const std::string& name) const
         if (!target) return nullptr;
 
         nlohmann::json value = {{"type", property.typeName}, {"display", target->getName()}};
-        if (owner && owner->isPrefabInstance() && !owner->isPrefabRoot)
+        if (!prefabRoot && owner && owner->isPrefabInstance())
+        {
+            for (const Entity* current = owner; current; current = current->getParent())
+            {
+                if (current->isPrefabRoot)
+                {
+                    prefabRoot = current;
+                    break;
+                }
+            }
+        }
+
+        bool targetIsInPrefab = false;
+        if (prefabRoot)
+        {
+            for (const Entity* current = target; current; current = current->getParent())
+            {
+                if (current == prefabRoot)
+                {
+                    targetIsInPrefab = true;
+                    break;
+                }
+            }
+        }
+        if (owner && targetIsInPrefab)
             value["path"] = target->getPathRelativeTo(owner);
         else if (property.typeName == "Entity")
             value["uid"] = target->uid;
@@ -108,12 +138,12 @@ bool ScriptComponent::clearPropertyReference(const std::string& name)
     return m_scriptInstance && m_scriptInstance->clearPropertyReference(name);
 }
 
-nlohmann::json ScriptComponent::getStateSnapshot() const
+nlohmann::json ScriptComponent::getStateSnapshot(const Entity* prefabRoot) const
 {
     nlohmann::json snapshot = nlohmann::json::object();
     for (const ScriptPropertyDescriptor& property : getScriptProperties())
     {
-        nlohmann::json value = getPropertyValue(property.name);
+        nlohmann::json value = getPropertyValue(property.name, prefabRoot);
         if (!value.is_null() || property.kind == ScriptPropertyKind::Reference)
             snapshot[property.name] = std::move(value);
     }
@@ -155,6 +185,12 @@ void ScriptComponent::save(nlohmann::json& j) const
 {
     j["className"] = m_ClassName;
     j["fields"] = getStateSnapshot();
+}
+
+void ScriptComponent::saveForPrefab(nlohmann::json& j, const Entity* prefabRoot) const
+{
+    j["className"] = m_ClassName;
+    j["fields"] = getStateSnapshot(prefabRoot);
 }
 
 void ScriptComponent::load(const nlohmann::json& j)
