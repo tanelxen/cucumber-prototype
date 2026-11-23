@@ -144,11 +144,13 @@ public:
     // Связь с префабом
     std::string prefabAssetPath = "";
     bool isPrefabRoot = false;
+    UID prefabLocalId = UID::Invalid();
     
     UID originalPrefabUid = UID::Invalid();
     
     bool isPrefabInstance() const { return !prefabAssetPath.empty(); }
     bool isPrefabChild() const { return isPrefabInstance() && !isPrefabRoot; }
+    Entity* findEntityByPrefabLocalId(const UID& localId) const;
     
     // нужно для diff
     nlohmann::json serializeToSnapshot() const;

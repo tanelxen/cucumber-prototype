@@ -33,6 +33,7 @@
 #include <iostream>
 #include <filesystem>
 #include <cmath>
+#include <unordered_set>
 
 namespace
 {
@@ -242,6 +243,8 @@ Entity* SceneSerializer::InstantiatePrefab(WorldScene* scene, const std::string&
         std::string name = entityJson.value("name", "Entity");
         auto entity = std::make_unique<Entity>(name);
         entity->scene = scene;
+        if (entityJson.contains("local_id") && entityJson["local_id"].is_string())
+            entity->prefabLocalId = entityJson["local_id"].get<UID>();
         LoadEntityTags(entityJson, entity.get());
         
         entity->prefabAssetPath = filename;
@@ -341,6 +344,24 @@ bool SceneSerializer::SavePrefabSource(WorldScene* scene, Entity* rootEntity, co
 bool SceneSerializer::SavePrefab(WorldScene* scene, Entity* rootEntity, const std::string& savePath, bool markAsInstance)
 {
     if (!rootEntity) return false;
+
+    std::unordered_set<UID> prefabLocalIds;
+    std::function<void(Entity*)> assignLocalIds = [&](Entity* entity) {
+        if (!entity->prefabLocalId.isValid() || !prefabLocalIds.insert(entity->prefabLocalId).second)
+        {
+            if (entity->prefabLocalId.isValid())
+                std::cerr << "[SceneSerializer] Duplicate prefab-local ID on entity "
+                          << entity->getName() << "; assigning a new one\n";
+            do
+            {
+                entity->prefabLocalId = UID();
+            } while (!prefabLocalIds.insert(entity->prefabLocalId).second);
+        }
+
+        for (Entity* child : entity->getChildren())
+            assignLocalIds(child);
+    };
+    assignLocalIds(rootEntity);
     
     nlohmann::json prefabJson = nlohmann::json::object();
     prefabJson["type"] = "prefab";
@@ -365,6 +386,7 @@ bool SceneSerializer::SavePrefab(WorldScene* scene, Entity* rootEntity, const st
     std::function<void(const Entity*)> serializeFlat = [&](const Entity* ent) {
         nlohmann::json entJson;
         entJson["name"] = ent->getName();
+        entJson["local_id"] = ent->prefabLocalId;
         if (!ent->getTags().empty()) entJson["tags"] = ent->getTags();
         
         if (ent == rootEntity) {

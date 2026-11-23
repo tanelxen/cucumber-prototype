@@ -318,6 +318,19 @@ Entity* Entity::findEntityByPath(const std::string& path) const
     return current;
 }
 
+Entity* Entity::findEntityByPrefabLocalId(const UID& localId) const
+{
+    if (!localId.isValid()) return nullptr;
+    if (prefabLocalId == localId) return const_cast<Entity*>(this);
+
+    for (Entity* child : children)
+    {
+        if (Entity* found = child->findEntityByPrefabLocalId(localId))
+            return found;
+    }
+    return nullptr;
+}
+
 std::string Entity::getPathRelativeTo(const Entity* root) const
 {
     if (this == root) return ".";

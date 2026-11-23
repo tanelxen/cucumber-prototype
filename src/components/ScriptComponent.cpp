@@ -93,7 +93,9 @@ nlohmann::json ScriptComponent::getPropertyValue(
                 }
             }
         }
-        if (owner && targetIsInPrefab)
+        if (owner && targetIsInPrefab && target->prefabLocalId.isValid())
+            value["local_id"] = target->prefabLocalId;
+        else if (owner && targetIsInPrefab)
             value["path"] = target->getPathRelativeTo(owner);
         else if (property.typeName == "Entity")
             value["uid"] = target->uid;
@@ -117,7 +119,14 @@ bool ScriptComponent::setPropertyValue(const std::string& name, const nlohmann::
         if (!value.is_object()) return false;
 
         Entity* target = nullptr;
-        if (value.contains("path") && owner)
+        if (value.contains("local_id") && owner)
+        {
+            Entity* prefabRoot = owner;
+            while (prefabRoot->getParent() && !prefabRoot->isPrefabRoot)
+                prefabRoot = prefabRoot->getParent();
+            target = prefabRoot->findEntityByPrefabLocalId(value.at("local_id").get<UID>());
+        }
+        else if (value.contains("path") && owner)
             target = owner->findEntityByPath(value.at("path").get<std::string>());
         else if (owner && owner->scene && value.contains("uid"))
             target = owner->scene->findEntityByUID(value.at("uid").get<UID>());
