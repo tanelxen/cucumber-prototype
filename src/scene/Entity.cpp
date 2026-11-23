@@ -108,7 +108,7 @@ void Entity::freeComponentMemory(Component* component)
                        );
 }
 
-void Entity::destroy()
+void Entity::destroy(ChildDestructionPolicy childPolicy)
 {
     if (m_isPendingKill) return;
 
@@ -116,6 +116,10 @@ void Entity::destroy()
         std::cerr << "[Entity] Cannot destroy an entity without an owning scene." << std::endl;
         return;
     }
+
+    Entity* survivingParent = parent;
+    while (survivingParent && survivingParent->m_isPendingKill)
+        survivingParent = survivingParent->parent;
 
     if (parent) {
         auto& siblings = parent->children;
@@ -129,11 +133,16 @@ void Entity::destroy()
         destroyComponent(component.get());
     }
     
+    const bool destroyChildren =
+        childPolicy == ChildDestructionPolicy::Destroy || isPrefabRoot;
     while (!children.empty())
     {
         Entity* child = children.back();
         if (child) {
-            child->setParent(nullptr, true);
+            if (destroyChildren)
+                child->destroy(ChildDestructionPolicy::Destroy);
+            else
+                child->setParent(survivingParent, true);
         } else {
             children.pop_back();
         }

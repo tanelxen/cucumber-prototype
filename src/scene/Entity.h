@@ -23,6 +23,12 @@
 class Entity
 {
 public:
+    enum class ChildDestructionPolicy
+    {
+        Reparent,
+        Destroy
+    };
+
     Entity(const std::string &name);
     ~Entity();
     
@@ -138,7 +144,7 @@ public:
     // ВНУТРЕННИЙ МЕТОД: вызывается ТОЛЬКО Сценой в конце кадра для очистки памяти
     void freeComponentMemory(Component* component);
     
-    void destroy();
+    void destroy(ChildDestructionPolicy childPolicy = ChildDestructionPolicy::Reparent);
     
 public:
     // Связь с префабом

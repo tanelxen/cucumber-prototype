@@ -33,7 +33,7 @@ private:
     WorldScene* m_scene = nullptr;
     std::vector<Entity*> m_rootEntities;
     std::vector<std::pair<Entity*, Entity*>> m_pendingReparents;
-    std::vector<Entity*> m_pendingDestructions;
+    std::vector<std::pair<Entity*, bool>> m_pendingDestructions;
     std::unordered_set<Entity*> m_liveEntities;
     std::unordered_set<Entity*> m_visitedEntities;
 };

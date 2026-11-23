@@ -164,9 +164,11 @@ void HierarchyPanel::draw()
         g_EditorManager->setEntity(nullptr);
     }
 
-    for (Entity* entity : m_pendingDestructions) {
+    for (const auto& [entity, destroyChildren] : m_pendingDestructions) {
         if (m_liveEntities.contains(entity)) {
-            entity->destroy();
+            entity->destroy(destroyChildren
+                ? Entity::ChildDestructionPolicy::Destroy
+                : Entity::ChildDestructionPolicy::Reparent);
         }
     }
 
@@ -265,23 +267,42 @@ void HierarchyPanel::DrawEntityNode(Entity* entity)
     
     if (ImGui::BeginPopupContextItem())
     {
-        if (ImGui::MenuItem("Удалить объект"))
-        {
-            m_pendingDestructions.push_back(entity);
-            if (m_selectedEntity == entity) {
+        const auto queueDestruction = [this, entity](bool destroyChildren) {
+            m_pendingDestructions.emplace_back(entity, destroyChildren);
+            const bool destroysSubtree = destroyChildren || entity->isPrefabRoot;
+            if (m_selectedEntity == entity ||
+                (destroysSubtree && m_liveEntities.contains(m_selectedEntity) &&
+                 IsChildOf(m_selectedEntity, entity))) {
                 m_selectedEntity = nullptr;
                 g_EditorManager->setEntity(nullptr);
             }
+        };
+
+        if (entity->isPrefabRoot)
+        {
+            if (ImGui::MenuItem("Remove"))
+                queueDestruction(true);
+        }
+        else if (!entity->children.empty())
+        {
+            if (ImGui::MenuItem("Remove full"))
+                queueDestruction(true);
+            if (ImGui::MenuItem("Remove root"))
+                queueDestruction(false);
+        }
+        else if (ImGui::MenuItem("Remove"))
+        {
+            queueDestruction(false);
         }
         
         // Если этот объект на сцене пришел из префаба — даем возможность его открыть!
-        if (!entity->prefabAssetPath.empty() && ImGui::MenuItem("Редактировать префаб"))
+        if (!entity->prefabAssetPath.empty() && ImGui::MenuItem("Edit"))
         {
             // Открываем префаб, сцена уровня автоматически скрывается в бэкграунд!
             g_EditorManager->enterPrefabEditMode(entity->prefabAssetPath);
         }
         
-        if (ImGui::MenuItem("Сохранить как префаб"))
+        if (ImGui::MenuItem("Save as prefab"))
         {
             char const * filter[2] = { "*.prefab", "*.json" };
             const auto prefabFolder = ProjectManager::Get().assetsPath() / "prefabs";
