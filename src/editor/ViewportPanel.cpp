@@ -24,6 +24,7 @@
 #include "ViewportGizmo.h"
 #include "ViewportPicking.h"
 #include "ViewportToolbar.h"
+#include "EntityFactory.h"
 
 #include <imgui.h>
 
@@ -320,7 +321,12 @@ void ViewportPanel::draw()
     if (ImGui::BeginPopup("ViewportCreatePopup"))
     {
         const glm::vec2 clickPosition = m_image.clampLocal(m_contextClickPosition);
-        m_manager->drawEntityCreationMenu(*scene, getCreationPositionAt(clickPosition));
+        const glm::vec3 position = getCreationPositionAt(clickPosition);
+        const float gridStep = m_manager->gridSize;
+        const glm::vec3 snappedPosition = gridStep > 0.0f
+            ? EntityFactory::SnapPivotToGrid(position, gridStep)
+            : position;
+        m_manager->drawEntityCreationMenu(*scene, snappedPosition);
         ImGui::EndPopup();
     }
 
