@@ -32,7 +32,13 @@ private:
     bool m_levelSelected = false;
     WorldScene* m_scene = nullptr;
     std::vector<Entity*> m_rootEntities;
-    std::vector<std::pair<Entity*, Entity*>> m_pendingReparents;
+    struct PendingReparent
+    {
+        Entity* child;
+        Entity* parent;
+        bool resetLocalPosition;
+    };
+    std::vector<PendingReparent> m_pendingReparents;
     std::vector<std::pair<Entity*, bool>> m_pendingDestructions;
     std::unordered_set<Entity*> m_liveEntities;
     std::unordered_set<Entity*> m_visitedEntities;

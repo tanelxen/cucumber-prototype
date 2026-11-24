@@ -142,7 +142,7 @@ void Entity::destroy(ChildDestructionPolicy childPolicy)
             if (destroyChildren)
                 child->destroy(ChildDestructionPolicy::Destroy);
             else
-                child->setParent(survivingParent, true);
+                child->setParent(survivingParent, ParentTransformPolicy::KeepWorld);
         } else {
             children.pop_back();
         }
@@ -152,7 +152,7 @@ void Entity::destroy(ChildDestructionPolicy childPolicy)
     scene->queueEntityDestruction(this);
 }
 
-void Entity::setParent(Entity* newParent, bool keepRelative)
+void Entity::setParent(Entity* newParent, ParentTransformPolicy transformPolicy)
 {
     if (newParent == this ||
         (newParent && (newParent->m_isPendingKill || newParent->scene != scene))) {
@@ -170,8 +170,10 @@ void Entity::setParent(Entity* newParent, bool keepRelative)
         }
     }
 
-    // 1. Запоминаем текущую МИРОВУЮ матрицу объекта, пока старая иерархия еще активна
-    glm::mat4 oldWorldMatrix = m_transform.getWorldMatrix();
+    glm::mat4 oldWorldMatrix;
+    if (transformPolicy == ParentTransformPolicy::KeepWorld) {
+        oldWorldMatrix = m_transform.getWorldMatrix();
+    }
     
     // 2. Если у объекта уже был родитель, удаляем себя из его списка детей
     if (parent) {
@@ -186,36 +188,27 @@ void Entity::setParent(Entity* newParent, bool keepRelative)
         parent->children.push_back(this);
     }
     
-    if (keepRelative)
+    if (transformPolicy == ParentTransformPolicy::KeepWorld)
     {
-        // 4. ПЕРЕСЧЕТ ЛОКАЛЬНЫХ КООРДИНАТ
         if (parent)
         {
-            // Получаем инвертированную мировую матрицу НОВОГО родителя
             glm::mat4 inverseParentMatrix = glm::inverse(parent->getTransform().getWorldMatrix());
-            
-            // Вычисляем новую локальную матрицу объекта относительно нового родителя
             glm::mat4 newLocalMatrix = inverseParentMatrix * oldWorldMatrix;
-            
-            // Раскладываем локальную матрицу на компоненты: position, rotation, scale
+
             glm::vec3 newLocalPos;
             glm::quat newLocalRot;
             glm::vec3 newLocalScale;
-            glm::vec3 skew;                  // Временная переменная (не используется)
-            glm::vec4 perspective;           // Временная переменная (не используется)
-            
+            glm::vec3 skew;
+            glm::vec4 perspective;
+
             glm::decompose(newLocalMatrix, newLocalScale, newLocalRot, newLocalPos, skew, perspective);
-            
-            // Применяем новые локальные трансформации
-            // (Используем внутренние методы, которые не вызывают invalidateTransform повторно,
-            // либо обновляем напрямую приватные поля Transform, если у GameObject есть к ним доступ)
+
             m_transform.setLocalPositionRaw(newLocalPos);
             m_transform.setLocalRotationRaw(newLocalRot);
             m_transform.setLocalScaleRaw(newLocalScale);
         }
         else
         {
-            // Если объект вынесли в корень сцены, его локальные координаты становятся мировыми
             glm::vec3 newLocalPos;
             glm::quat newLocalRot;
             glm::vec3 newLocalScale;
@@ -228,6 +221,9 @@ void Entity::setParent(Entity* newParent, bool keepRelative)
             m_transform.setLocalRotationRaw(newLocalRot);
             m_transform.setLocalScaleRaw(newLocalScale);
         }
+    }
+    else if (transformPolicy == ParentTransformPolicy::ResetLocalPosition) {
+        m_transform.setLocalPositionRaw(glm::vec3(0.0f));
     }
     
     // При смене родителя мировая матрица объекта (и его детей) гарантированно изменится

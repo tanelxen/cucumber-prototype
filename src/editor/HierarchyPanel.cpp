@@ -172,11 +172,13 @@ void HierarchyPanel::draw()
         }
     }
 
-    for (const auto& [child, parent] : m_pendingReparents)
+    for (const auto& reparent : m_pendingReparents)
     {
-        if (m_liveEntities.contains(child) && m_liveEntities.contains(parent) &&
-            !child->isPendingKill() && !parent->isPendingKill()) {
-            child->setParent(parent, true);
+        if (m_liveEntities.contains(reparent.child) && m_liveEntities.contains(reparent.parent) &&
+            !reparent.child->isPendingKill() && !reparent.parent->isPendingKill()) {
+            reparent.child->setParent(reparent.parent, reparent.resetLocalPosition
+                ? Entity::ParentTransformPolicy::ResetLocalPosition
+                : Entity::ParentTransformPolicy::KeepWorld);
         }
     }
 
@@ -187,7 +189,7 @@ void HierarchyPanel::draw()
             if (payload->Data && payload->DataSize == sizeof(Entity*)) {
                 Entity* draggedEntity = *static_cast<Entity* const*>(payload->Data);
                 if (m_liveEntities.contains(draggedEntity) && !draggedEntity->isPendingKill()) {
-                    draggedEntity->setParent(nullptr, true);
+                    draggedEntity->setParent(nullptr, Entity::ParentTransformPolicy::KeepWorld);
                 }
             }
         }
@@ -240,6 +242,7 @@ void HierarchyPanel::DrawEntityNode(Entity* entity)
     {
         ImGui::SetDragDropPayload("HIERARCHY_ENTITY", &entity, sizeof(Entity*));
         ImGui::Text("Move: %s", entity->m_name.c_str());
+        ImGui::TextDisabled("Hold Shift to reset local position");
         ImGui::EndDragDropSource();
     }
     
@@ -258,7 +261,11 @@ void HierarchyPanel::DrawEntityNode(Entity* entity)
                 !draggedEntity->isPendingKill() && draggedEntity != entity &&
                 !IsChildOf(entity, draggedEntity))
             {
-                m_pendingReparents.emplace_back(draggedEntity, entity);
+                m_pendingReparents.push_back({
+                    draggedEntity,
+                    entity,
+                    ImGui::GetIO().KeyShift
+                });
             }
         }
         

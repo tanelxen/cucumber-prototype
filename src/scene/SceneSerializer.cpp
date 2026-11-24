@@ -272,14 +272,14 @@ Entity* SceneSerializer::InstantiatePrefab(WorldScene* scene, const std::string&
             // мы можем безопасно найти его по относительному пути от корня префаба!
             Entity* parent = rootEntityPtr->findEntityByPath(parentPath);
             if (parent) {
-                rawEntityPtr->setParent(parent, false);
+                rawEntityPtr->setParent(parent, Entity::ParentTransformPolicy::KeepLocal);
             }
         }
     }
     
     // Если передан внешний родитель сцены
     if (customParent && rootEntityPtr) {
-        rootEntityPtr->setParent(customParent, false);
+        rootEntityPtr->setParent(customParent, Entity::ParentTransformPolicy::KeepLocal);
     }
     
     // Awake чтобы применить значения из префаба в скриптах
@@ -875,7 +875,7 @@ bool SceneSerializer::LoadSceneFromMemory(WorldScene* scene, const nlohmann::jso
     for (auto& [child, parentUID] : nonPrefabParentsToResolve)
     {
         Entity* parent = scene->findEntityByUID(parentUID);
-        if (parent && child) child->setParent(parent, false);
+        if (parent && child) child->setParent(parent, Entity::ParentTransformPolicy::KeepLocal);
     }
 
     if (sceneJson.contains("level"))

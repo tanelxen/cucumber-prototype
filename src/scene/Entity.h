@@ -29,6 +29,13 @@ public:
         Destroy
     };
 
+    enum class ParentTransformPolicy
+    {
+        KeepLocal,
+        KeepWorld,
+        ResetLocalPosition
+    };
+
     Entity(const std::string &name);
     ~Entity();
     
@@ -131,7 +138,7 @@ public:
     const TransformComponent& getTransform() const { return m_transform; }
     TransformComponent* getTransformPtr() const { return (TransformComponent*)&m_transform; }
     
-    void setParent(Entity* newParent, bool keepRelative);
+    void setParent(Entity* newParent, ParentTransformPolicy transformPolicy);
     void invalidateTransform();
     
     const std::vector<std::unique_ptr<Component>>& getComponents() const { return m_components; }
