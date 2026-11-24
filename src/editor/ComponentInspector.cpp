@@ -28,15 +28,82 @@
 #include "components/MeshComponent.h"
 #include "level/Level.h"
 
-#include "renderer/Mesh.h"
-
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include <cerrno>
 #include <cstring>
+#include <iostream>
+#include <vector>
+
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <shellapi.h>
+#else
+#include <spawn.h>
+#include <sys/wait.h>
+#include <unistd.h>
+extern "C" char** environ;
+#endif
 
 #include "../vendor/IconsMaterialDesignIcons.h"
 #include "../vendor/tinyfiledialogs.h"
+
+static bool ToggleSwitch(const char* str_id, bool* v)
+{
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    ImDrawList* draw_list = ImGui::GetWindowDrawList();
+
+    // Полная высота строки для правильного выравнивания в интерфейсе
+    float full_height = ImGui::GetFrameHeight();
+    // Визуальная высота самого свитча (как у вас — 60% от строки)
+    float height = full_height * 0.65f; 
+    float width = height * 1.65f;
+    float radius = height * 0.50f;
+
+    // Центрируем свитч по вертикали внутри строки
+    float offset_y = (full_height - height) * 0.5f;
+
+    // Невидимая кнопка занимает полную высоту строки — так проще кликать и не ломается SameLine()
+    ImGui::InvisibleButton(str_id, ImVec2(width, full_height));
+    bool clicked = ImGui::IsItemClicked();
+    if (clicked)
+        *v = !*v;
+
+    // Независимая от внутренних структур ImGui плавная анимация
+    ImGuiID id = ImGui::GetItemID();
+    ImGuiStorage* storage = ImGui::GetStateStorage();
+    float t = storage->GetFloat(id, *v ? 1.0f : 0.0f);
+
+    float anim_speed = 10.0f; // Скорость анимации
+    float target = *v ? 1.0f : 0.0f;
+    if (t != target)
+    {
+        float step = ImGui::GetIO().DeltaTime * anim_speed;
+        t = (t < target) ? ImMin(t + step, target) : ImMax(t - step, target);
+        storage->SetFloat(id, t);
+    }
+
+    // Цвета (с легким осветлением при наведении)
+    ImVec4 col_off = ImGui::IsItemHovered() ? ImVec4(0.45f, 0.45f, 0.45f, 1.0f) : ImVec4(0.35f, 0.35f, 0.35f, 1.0f);
+    ImVec4 col_on  = ImGui::IsItemHovered() ? ImVec4(0.25f, 0.48f, 0.25f, 1.0f) : ImVec4(0.25f, 0.45f, 0.25f, 1.0f);
+    ImU32 col_bg   = ImGui::GetColorU32(ImLerp(col_off, col_on, t));
+
+    // Отрисовка со смещением offset_y
+    ImVec2 rect_min(p.x, p.y + offset_y);
+    ImVec2 rect_max(p.x + width, p.y + offset_y + height);
+    draw_list->AddRectFilled(rect_min, rect_max, col_bg, radius);
+
+    float circle_x = p.x + radius + t * (width - radius * 2.0f);
+    float circle_y = p.y + offset_y + radius;
+    // Небольшой отступ внутри капсулы (1.5px), чтобы кружок не прилипал к краям
+    draw_list->AddCircleFilled(ImVec2(circle_x, circle_y), radius - 1.5f, IM_COL32(245, 245, 245, 255));
+
+    return clicked;
+}
 
 void ComponentInspector::Render(Component* component, InspectorPanel* panel)
 {
@@ -46,12 +113,20 @@ void ComponentInspector::Render(Component* component, InspectorPanel* panel)
     auto it = registry.find(id);
     
     ImGui::PushID(component);
+    const ImGuiStyle& style = ImGui::GetStyle();
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(44, 44, 52, 255));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, style.FrameRounding);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, style.FrameBorderSize);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, style.FramePadding);
+    ImGui::BeginChild("##ComponentCard", ImVec2(0, 0),
+        ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY,
+        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     
     const bool isTransform = component->owner &&
                              component == component->owner->getTransformPtr();
     const char* icon = ICON_MDI_COG_OUTLINE;
     if (id == typeid(TransformComponent)) icon = ICON_MDI_AXIS_ARROW;
-    else if (id == typeid(MeshComponent)) icon = ICON_MDI_CUBE_OUTLINE;
+    else if (id == typeid(MeshComponent)) icon = ICON_MDI_SHAPE;
     else if (id == typeid(AnimatorComponent)) icon = ICON_MDI_ANIMATION;
     else if (id == typeid(AudioComponent)) icon = ICON_MDI_VOLUME_HIGH;
     else if (id == typeid(ScriptComponent)) icon = ICON_MDI_SCRIPT_TEXT_OUTLINE;
@@ -64,17 +139,18 @@ void ComponentInspector::Render(Component* component, InspectorPanel* panel)
     const char* displayName = it != registry.end()
         ? it->second.displayName.c_str()
         : typeid(*component).name();
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, style.Colors[ImGuiCol_Header]);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, style.Colors[ImGuiCol_Header]);
     const bool isOpen = ImGui::TreeNodeEx(
         "##ComponentHeader",
         ImGuiTreeNodeFlags_DefaultOpen |
         ImGuiTreeNodeFlags_Framed |
         ImGuiTreeNodeFlags_AllowOverlap |
         ImGuiTreeNodeFlags_NoTreePushOnOpen);
+    ImGui::PopStyleColor(2);
 
     ImGui::SameLine();
     ImGui::TextUnformatted(icon);
-    ImGui::SameLine();
-    ImGui::Checkbox("##ComponentEnabled", &component->enabled);
     ImGui::SameLine();
     if (component->enabled) {
         ImGui::TextUnformatted(displayName);
@@ -82,9 +158,23 @@ void ComponentInspector::Render(Component* component, InspectorPanel* panel)
         ImGui::TextDisabled("%s", displayName);
     }
 
-    if (!isTransform && component->owner) {
-        const float buttonWidth = ImGui::GetFrameHeight();
-        const float menuX = ImGui::GetWindowContentRegionMax().x - buttonWidth;
+    const float buttonWidth = ImGui::GetFrameHeight();
+    const float menuX = ImGui::GetWindowContentRegionMax().x - buttonWidth;
+    const bool hasContextMenu = !isTransform && component->owner;
+    if (!isTransform)
+    {
+        const float toggleWidth = ImGui::GetFrameHeight() * 0.65f * 1.65f;
+        const float rightX = hasContextMenu
+            ? menuX - style.ItemSpacing.x
+            : ImGui::GetWindowContentRegionMax().x;
+        const float toggleX = rightX - toggleWidth;
+        ImGui::SameLine();
+        if (ImGui::GetCursorPosX() < toggleX)
+            ImGui::SetCursorPosX(toggleX);
+        ToggleSwitch("##ComponentEnabled", &component->enabled);
+    }
+
+    if (hasContextMenu) {
         ImGui::SameLine();
         if (ImGui::GetCursorPosX() < menuX)
             ImGui::SetCursorPosX(menuX);
@@ -106,14 +196,29 @@ void ComponentInspector::Render(Component* component, InspectorPanel* panel)
 
     if (isOpen) {
         ImGui::TreePush("##ComponentContents");
-        if (!component->isPendingKill && it != registry.end()) {
+        const float rightPadding = 10.0f;
+        const float bottomPadding = 6.0f;
+        const float bodyWidth = ImGui::GetContentRegionAvail().x - rightPadding;
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+        const bool bodyVisible = ImGui::BeginChild(
+            "##ComponentBody", ImVec2(bodyWidth, 0.0f), ImGuiChildFlags_AutoResizeY,
+            ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+        if (bodyVisible && !component->isPendingKill && it != registry.end())
+        {
             ImGui::BeginDisabled(!component->enabled);
             it->second.renderFunc(component, panel);
             ImGui::EndDisabled();
+            ImGui::Dummy(ImVec2(0.0f, bottomPadding));
         }
+        ImGui::EndChild();
+        ImGui::PopStyleVar();
         ImGui::TreePop();
     }
-    
+
+    ImGui::EndChild();
+    ImGui::PopStyleVar(3);
+    ImGui::PopStyleColor();
+    ImGui::Spacing();
     ImGui::PopID();
 }
 
@@ -122,20 +227,49 @@ std::string ComponentInspector::GetName(std::type_index id) {
     return (it != registry.end()) ? it->second.displayName : id.name();
 }
 
+static bool BeginPropertyTable(const char* id)
+{
+    if (!ImGui::BeginTable(id, 2, ImGuiTableFlags_SizingStretchProp))
+        return false;
+
+    ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthStretch, 0.32f);
+    ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.68f);
+    return true;
+}
+
+static void DrawPropertyLabel(const char* label)
+{
+    const ImVec4 textColor = ImGui::GetStyle().Colors[ImGuiCol_Text];
+    ImGui::TextColored(ImVec4(textColor.x * 0.88f, textColor.y * 0.88f,
+                              textColor.z * 0.88f, textColor.w),
+                       "%s", label);
+}
+
+static void BeginPropertyRow(const char* label)
+{
+    ImGui::TableNextRow();
+    ImGui::TableSetColumnIndex(0);
+    ImGui::AlignTextToFramePadding();
+    DrawPropertyLabel(label);
+    ImGui::TableSetColumnIndex(1);
+    ImGui::SetNextItemWidth(-1.0f);
+}
+
 static bool DrawVec3Control(const std::string& label, glm::vec3& values, float resetValue,
-                            float columnWidth, bool* linkedAxes = nullptr)
+                            bool* linkedAxes = nullptr)
 {
     ImGuiIO& io = ImGui::GetIO();
     auto boldFont = io.Fonts->Fonts[1];
     
     ImGui::PushID(label.c_str());
-    
-    ImGui::Columns(2);
-    ImGui::SetColumnWidth(0, columnWidth);
-    ImGui::Text("%s", label.c_str());
+
     bool linkedAxesChanged = false;
     if (linkedAxes)
     {
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::AlignTextToFramePadding();
+        DrawPropertyLabel(label.c_str());
         ImGui::SameLine();
         const bool wasLinked = *linkedAxes;
         if (wasLinked) {
@@ -151,14 +285,18 @@ static bool DrawVec3Control(const std::string& label, glm::vec3& values, float r
         if (ImGui::IsItemHovered()) {
             ImGui::SetTooltip(*linkedAxes ? "Scale axes linked" : "Scale axes independent");
         }
+        ImGui::TableSetColumnIndex(1);
+        ImGui::SetNextItemWidth(-1.0f);
     }
-    ImGui::NextColumn();
+    else
+    {
+        BeginPropertyRow(label.c_str());
+    }
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2{ 0, 0 });
     
     float lineHeight = ImGui::GetFontSize() + ImGui::GetStyle().FramePadding.y * 2.0f;
     ImVec2 buttonSize = { lineHeight + 3.0f, lineHeight };
-
-    ImGui::PushMultiItemsWidths(3, ImGui::CalcItemWidth());
+    const float inputWidth = (ImGui::GetContentRegionAvail().x - buttonSize.x * 3.0f) / 3.0f;
     
     bool isChangedX = false;
     bool isChangedY = false;
@@ -179,11 +317,11 @@ static bool DrawVec3Control(const std::string& label, glm::vec3& values, float r
     ImGui::PopStyleColor(3);
     
     ImGui::SameLine();
+    ImGui::SetNextItemWidth(inputWidth);
     if (ImGui::DragFloat("##X", &values.x, 0.1f, 0.0f, 0.0f, "%.2f")) {
         if (linkedAxes && *linkedAxes) values = glm::vec3(values.x);
         isChangedX = true;
     }
-    ImGui::PopItemWidth();
     ImGui::SameLine();
     
     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{ 0.25f, 0.8f, 0.25f, 0.3f });
@@ -201,11 +339,11 @@ static bool DrawVec3Control(const std::string& label, glm::vec3& values, float r
     ImGui::PopStyleColor(3);
     
     ImGui::SameLine();
+    ImGui::SetNextItemWidth(inputWidth);
     if (ImGui::DragFloat("##Y", &values.y, 0.1f, 0.0f, 0.0f, "%.2f")) {
         if (linkedAxes && *linkedAxes) values = glm::vec3(values.y);
         isChangedY = true;
     }
-    ImGui::PopItemWidth();
     ImGui::SameLine();
     
     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{ 0.1f, 0.25f, 0.8f, 0.3f });
@@ -223,17 +361,13 @@ static bool DrawVec3Control(const std::string& label, glm::vec3& values, float r
     ImGui::PopStyleColor(3);
     
     ImGui::SameLine();
+    ImGui::SetNextItemWidth(inputWidth);
     if (ImGui::DragFloat("##Z", &values.z, 0.1f, 0.0f, 0.0f, "%.2f")) {
         if (linkedAxes && *linkedAxes) values = glm::vec3(values.z);
         isChangedZ = true;
     }
     
-    ImGui::PopItemWidth();
-    
     ImGui::PopStyleVar();
-    
-    ImGui::Columns(1);
-    
     ImGui::PopID();
     
     return linkedAxesChanged || isChangedX || isChangedY || isChangedZ;
@@ -241,33 +375,30 @@ static bool DrawVec3Control(const std::string& label, glm::vec3& values, float r
 
 static void DrawTransformComponent(TransformComponent* transform)
 {
+    if (!BeginPropertyTable("TransformProperties")) return;
     static bool scaleAxesLinked = true;
 
-    // 1. ПОЗИЦИЯ
     glm::vec3 pos = transform->getPosition();
-    // Передаем копию. Если пользователь покрутил ползунок, функция вернет true
-    if (DrawVec3Control("Position", pos, 0.0f, 100.0f)) {
-        transform->setPosition(pos); // Срабатывает сеттер и инвалидация!
+    if (DrawVec3Control("Position", pos, 0.0f)) {
+        transform->setPosition(pos);
     }
     
-    // 2. ПОВОРОТ (Скрываем кватернион, показываем углы Эйлера)
-    // Извлекаем углы из трансформера (или используем сохраненный m_eulerDegrees, как обсуждали ранее)
     glm::vec3 eulerAngles = transform->getRotation();
     
-    if (DrawVec3Control("Rotation", eulerAngles, 0.0f, 100.0f)) {
-        transform->setRotation(eulerAngles); // Сеттер переведет в кватернион и сбросит кэш
+    if (DrawVec3Control("Rotation", eulerAngles, 0.0f)) {
+        transform->setRotation(eulerAngles);
     }
     
-    // 3. МАСШТАБ
     glm::vec3 scale = transform->getScale();
-    if (DrawVec3Control("Scale", scale, 1.0f, 100.0f, &scaleAxesLinked)) {
+    if (DrawVec3Control("Scale", scale, 1.0f, &scaleAxesLinked)) {
         transform->setScale(scale);
     }
+    ImGui::EndTable();
 }
 
 static void DrawCollisionBits(const char* label, uint32_t& bitmask)
 {
-    ImGui::Text("%s", label);
+    BeginPropertyRow(label);
     ImGui::PushID(label);
     
     // Сетка 4х4 для 16 слоев (если нужно 32, сделайте 8х4 или 4х8)
@@ -275,7 +406,10 @@ static void DrawCollisionBits(const char* label, uint32_t& bitmask)
     const int numCols = 8;
     
     // Делаем кнопки маленькими и квадратными
-    ImVec2 buttonSize = ImVec2(25, 25);
+    float buttonWidth = (ImGui::GetContentRegionAvail().x - 4.0f * (numCols - 1)) / numCols;
+    if (buttonWidth > 25.0f) buttonWidth = 25.0f;
+    if (buttonWidth < 12.0f) buttonWidth = 12.0f;
+    ImVec2 buttonSize = ImVec2(buttonWidth, buttonWidth);
     
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4, 4));
     
@@ -332,14 +466,12 @@ static void DrawCollisionBits(const char* label, uint32_t& bitmask)
     
     ImGui::PopStyleVar();
     ImGui::PopID();
-    ImGui::Spacing();
 }
 
 static void DrawMeshComponent(MeshComponent* comp)
 {
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Source");
-    ImGui::SameLine();
+    if (!BeginPropertyTable("MeshProperties")) return;
+    BeginPropertyRow("Source");
     
     char pathBuffer[256];
     std::snprintf(pathBuffer, sizeof(pathBuffer), "%s", comp->path.c_str());
@@ -369,29 +501,9 @@ static void DrawMeshComponent(MeshComponent* comp)
     ImGui::PopStyleColor();
     
     if (comp->mesh) {
-        ImGui::Checkbox("Skybox ambient", &comp->mesh->m_useAmbientLight);
         DrawCollisionBits("Layer", comp->layer);
     }
-    
-    if (comp->mesh && !comp->mesh->m_surfaces.empty())
-    {
-        if (ImGui::TreeNode("Surfaces"))
-        {
-            for (int i = 0; i < comp->mesh->m_surfaces.size(); i++)
-            {
-                if (ImGui::TreeNode((void *)(intptr_t)i, "Surface %i", i))
-                {
-                    auto &surface = comp->mesh->m_surfaces[i];
-                    ImGui::Text("%s: %i tris, %i material", surface.m_name.c_str(),
-                                surface.count / 3, surface.materialSlot);
-                    
-                    ImGui::TreePop();
-                }
-            }
-            
-            ImGui::TreePop();
-        }
-    }
+    ImGui::EndTable();
 }
 
 void DrawLevelInspector(Level* comp)
@@ -525,8 +637,9 @@ void DrawLevelInspector(Level* comp)
 
 static void DrawCollisionComponent(ColliderComponent* comp)
 {
-    DrawVec3Control("Shape Offset", comp->centerOffset, 0.0f, 100.0f);
-    DrawVec3Control("Half Extents", comp->boxHalfExtents, -16.0f, 100.0f);
+    if (!BeginPropertyTable("CollisionProperties")) return;
+    DrawVec3Control("Shape Offset", comp->centerOffset, 0.0f);
+    DrawVec3Control("Half Extents", comp->boxHalfExtents, -16.0f);
     
     const char* items[] = {
         "Static",
@@ -540,49 +653,38 @@ static void DrawCollisionComponent(ColliderComponent* comp)
     
     int layer = comp->layer;
     
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Layer");
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(120);
+    BeginPropertyRow("Layer");
     if (ImGui::Combo("##Layer", &layer, items, IM_ARRAYSIZE(items))) comp->layer = layer;
+    ImGui::EndTable();
 }
 
 static void DrawRigidbodyComponent(RigidbodyComponent* comp)
 {
+    if (!BeginPropertyTable("RigidbodyProperties")) return;
     static constexpr const char* typeNames[] = {
         "Dynamic",
         "Kinematic",
     };
     int type = static_cast<int>(comp->bodyType);
     
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Type");
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(120);
+    BeginPropertyRow("Type");
     if (ImGui::Combo("##bodyType", &type, typeNames, IM_ARRAYSIZE(typeNames)))
     {
         comp->bodyType = static_cast<PhysicsBodyType>(type);
     }
     
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Restitution");
-    ImGui::SameLine();
+    BeginPropertyRow("Restitution");
     ImGui::DragFloat("##restitution", &comp->restitution, 0.1f, 0.0f, 1.0f, "%.1f");
     
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Friction");
-    ImGui::SameLine();
+    BeginPropertyRow("Friction");
     ImGui::DragFloat("##friction", &comp->friction, 0.1f, 0.0f, 1.0f, "%.1f");
     
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Mass");
-    ImGui::SameLine();
+    BeginPropertyRow("Mass");
     ImGui::DragFloat("##mass", &comp->mass, 0.5f, 0.0f, 1000.0f, "%.1f");
     
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Gravity factor");
-    ImGui::SameLine();
+    BeginPropertyRow("Gravity factor");
     ImGui::DragFloat("##gravityFactor", &comp->gravityFactor, 0.1f, 0.0f, 10.0f, "%.1f");
+    ImGui::EndTable();
 }
 
 static void DrawAudioDetails(AudioComponent* component)
@@ -639,9 +741,13 @@ static void DrawAudioDetails(AudioComponent* component)
 
 static void DrawAudioComponent(AudioComponent* comp)
 {
+    if (!BeginPropertyTable("AudioProperties")) return;
+    BeginPropertyRow("Source");
     char buffer[256];
     snprintf(buffer, sizeof(buffer), "%s", comp->path.c_str());
     
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x -
+                            ImGui::GetFrameHeightWithSpacing());
     ImGui::InputText("##Path", buffer, 256, ImGuiInputTextFlags_ReadOnly);
     ImGui::SameLine();
     if (ImGui::Button("..."))
@@ -659,6 +765,7 @@ static void DrawAudioComponent(AudioComponent* comp)
             comp->path = rel_path.string();
         }
     }
+    ImGui::EndTable();
     
     if (comp->m_isInitialized)
     {
@@ -668,6 +775,7 @@ static void DrawAudioComponent(AudioComponent* comp)
 
 static void DrawLightComponent(LightComponent *comp)
 {
+    if (!BeginPropertyTable("LightProperties")) return;
     static constexpr const char* lightTypeNames[] = {
         "Directional",
         "Point",
@@ -675,7 +783,8 @@ static void DrawLightComponent(LightComponent *comp)
     };
 
     int type = static_cast<int>(comp->type);
-    if (ImGui::Combo("Type", &type, lightTypeNames, IM_ARRAYSIZE(lightTypeNames)))
+    BeginPropertyRow("Type");
+    if (ImGui::Combo("##type", &type, lightTypeNames, IM_ARRAYSIZE(lightTypeNames)))
     {
         comp->type = static_cast<LightType>(type);
     }
@@ -686,142 +795,251 @@ static void DrawLightComponent(LightComponent *comp)
         "Baked + Realtime"
     };
     int mode = static_cast<int>(comp->mode);
-    if (ImGui::Combo("Mode", &mode, lightModeNames, IM_ARRAYSIZE(lightModeNames)))
+    BeginPropertyRow("Mode");
+    if (ImGui::Combo("##mode", &mode, lightModeNames, IM_ARRAYSIZE(lightModeNames)))
     {
         comp->mode = static_cast<LightMode>(mode);
     }
 
-    ImGui::ColorEdit3("Color", &comp->color.x);
-    ImGui::DragFloat("Intensity", &comp->intensity, 0.1f, 0.0f, 100000.0f, "%.2f");
-    ImGui::Checkbox("Cast Shadows", &comp->castShadows);
+    BeginPropertyRow("Color");
+    ImGui::ColorEdit3("##color", &comp->color.x);
+    BeginPropertyRow("Intensity");
+    ImGui::DragFloat("##intensity", &comp->intensity, 0.1f, 0.0f, 100000.0f, "%.2f");
+    BeginPropertyRow("Cast Shadows");
+    ImGui::Checkbox("##castShadows", &comp->castShadows);
 
     if (comp->type != LightType::Directional)
     {
-        ImGui::DragFloat("Range", &comp->range, 1.0f, 0.01f, 100000.0f, "%.2f");
-        ImGui::DragFloat("Linear Attenuation", &comp->linear, 0.001f, 0.0f, 1000.0f, "%.4f");
-        ImGui::DragFloat("Quadratic Attenuation", &comp->quadratic, 0.001f, 0.0f, 1000.0f, "%.4f");
+        BeginPropertyRow("Range");
+        ImGui::DragFloat("##range", &comp->range, 1.0f, 0.01f, 100000.0f, "%.2f");
+        BeginPropertyRow("Linear Attenuation");
+        ImGui::DragFloat("##linear", &comp->linear, 0.001f, 0.0f, 1000.0f, "%.4f");
+        BeginPropertyRow("Quadratic Attenuation");
+        ImGui::DragFloat("##quadratic", &comp->quadratic, 0.001f, 0.0f, 1000.0f, "%.4f");
     }
     if (comp->type == LightType::Spot)
     {
-        ImGui::SliderFloat("Spot Angle", &comp->spotAngle, 1.0f, 89.0f, "%.1f deg");
+        BeginPropertyRow("Spot Angle");
+        ImGui::SliderFloat("##spotAngle", &comp->spotAngle, 1.0f, 89.0f, "%.1f deg");
     }
+    ImGui::EndTable();
 }
 
 static void DrawScriptProperties(ScriptComponent* component)
 {
-    if (!component || !ImGui::TreeNode("Variables")) return;
+    if (!component) return;
 
     const auto& properties = component->getScriptProperties();
-    if (ImGui::BeginTable("ScriptProperties", 2, ImGuiTableFlags_SizingStretchProp))
+    if (!BeginPropertyTable("ScriptProperties")) return;
+
+    bool hasVisibleProperties = false;
+    for (const ScriptPropertyDescriptor& property : properties)
     {
-        ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthStretch, 0.4f);
-        ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.6f);
+        if (property.hidden || property.kind == ScriptPropertyKind::Unsupported) continue;
 
-        for (const ScriptPropertyDescriptor& property : properties)
+        nlohmann::json value = component->getPropertyValue(property.name);
+        if (value.is_null() && property.kind != ScriptPropertyKind::Reference) continue;
+
+        hasVisibleProperties = true;
+        if (!property.header.empty())
         {
-            if (property.hidden || property.kind == ScriptPropertyKind::Unsupported) continue;
-
-            if (!property.header.empty())
-            {
-                ImGui::TableNextRow();
-                ImGui::TableSetColumnIndex(0);
-                ImGui::TextColored(ImVec4(0.3f, 0.7f, 1.0f, 1.0f), "%s",
-                                   property.header.c_str());
-                ImGui::TableSetColumnIndex(1);
-                ImGui::Separator();
-            }
-
-            nlohmann::json value = component->getPropertyValue(property.name);
-            if (value.is_null() && property.kind != ScriptPropertyKind::Reference) continue;
-
-            ImGui::PushID(property.name.c_str());
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(property.name.c_str());
+            ImGui::TextColored(ImVec4(0.3f, 0.7f, 1.0f, 1.0f), "%s",
+                               property.header.c_str());
             ImGui::TableSetColumnIndex(1);
-
-            switch (property.kind)
-            {
-                case ScriptPropertyKind::Float:
-                {
-                    float current = value.get<float>();
-                    const bool changed = property.hasRange
-                        ? ImGui::SliderFloat("##value", &current, property.rangeMin, property.rangeMax)
-                        : ImGui::DragFloat("##value", &current, 0.05f);
-                    if (changed) component->setPropertyValue(property.name, current);
-                    break;
-                }
-                case ScriptPropertyKind::Integer:
-                {
-                    int current = value.get<int>();
-                    const bool changed = property.hasRange
-                        ? ImGui::SliderInt("##value", &current,
-                                           static_cast<int>(property.rangeMin),
-                                           static_cast<int>(property.rangeMax))
-                        : ImGui::DragInt("##value", &current);
-                    if (changed) component->setPropertyValue(property.name, current);
-                    break;
-                }
-                case ScriptPropertyKind::Boolean:
-                {
-                    bool current = value.get<bool>();
-                    if (ImGui::Checkbox("##value", &current))
-                        component->setPropertyValue(property.name, current);
-                    break;
-                }
-                case ScriptPropertyKind::String:
-                {
-                    std::string current = value.get<std::string>();
-                    char buffer[512] = {};
-                    std::strncpy(buffer, current.c_str(), sizeof(buffer) - 1);
-                    if (ImGui::InputText("##value", buffer, sizeof(buffer)))
-                        component->setPropertyValue(property.name, std::string(buffer));
-                    break;
-                }
-                case ScriptPropertyKind::Reference:
-                {
-                    const bool hasReference = value.is_object();
-                    const std::string buttonLabel = hasReference
-                        ? value.value("display", "Linked " + property.typeName)
-                        : "None (" + property.typeName + ")";
-                    ImGui::PushStyleColor(ImGuiCol_Button,
-                                          hasReference ? ImVec4(0.2f, 0.4f, 0.2f, 1.0f)
-                                                       : ImVec4(0.3f, 0.3f, 0.3f, 1.0f));
-                    ImGui::Button((buttonLabel + "##value").c_str(),
-                                  ImVec2(ImGui::GetContentRegionAvail().x, 0));
-                    ImGui::PopStyleColor();
-
-                    if (ImGui::BeginDragDropTarget())
-                    {
-                        if (const ImGuiPayload* payload =
-                                ImGui::AcceptDragDropPayload("HIERARCHY_ENTITY"))
-                        {
-                            Entity* target = *static_cast<Entity**>(payload->Data);
-                            component->setPropertyReference(property.name, target);
-                        }
-                        ImGui::EndDragDropTarget();
-                    }
-                    if (ImGui::BeginPopupContextItem("script_reference_context"))
-                    {
-                        if (ImGui::MenuItem("Clear Reference"))
-                            component->clearPropertyReference(property.name);
-                        ImGui::EndPopup();
-                    }
-                    break;
-                }
-                case ScriptPropertyKind::Unsupported:
-                    break;
-            }
-
-            if (!property.tooltip.empty() && ImGui::IsItemHovered())
-                ImGui::SetTooltip("%s", property.tooltip.c_str());
-            ImGui::PopID();
+            ImGui::Separator();
         }
-        ImGui::EndTable();
+
+        ImGui::PushID(property.name.c_str());
+        BeginPropertyRow(property.name.c_str());
+        Entity* referenceTarget = nullptr;
+        bool showReferenceTooltip = false;
+        const bool hasReference = property.kind == ScriptPropertyKind::Reference &&
+                                  value.is_object();
+
+        switch (property.kind)
+        {
+            case ScriptPropertyKind::Float:
+            {
+                float current = value.get<float>();
+                const bool changed = property.hasRange
+                    ? ImGui::SliderFloat("##value", &current, property.rangeMin, property.rangeMax)
+                    : ImGui::DragFloat("##value", &current, 0.05f);
+                if (changed) component->setPropertyValue(property.name, current);
+                break;
+            }
+            case ScriptPropertyKind::Integer:
+            {
+                int current = value.get<int>();
+                const bool changed = property.hasRange
+                    ? ImGui::SliderInt("##value", &current,
+                                       static_cast<int>(property.rangeMin),
+                                       static_cast<int>(property.rangeMax))
+                    : ImGui::DragInt("##value", &current);
+                if (changed) component->setPropertyValue(property.name, current);
+                break;
+            }
+            case ScriptPropertyKind::Boolean:
+            {
+                bool current = value.get<bool>();
+                if (ImGui::Checkbox("##value", &current))
+                    component->setPropertyValue(property.name, current);
+                break;
+            }
+            case ScriptPropertyKind::String:
+            {
+                std::string current = value.get<std::string>();
+                char buffer[512] = {};
+                std::strncpy(buffer, current.c_str(), sizeof(buffer) - 1);
+                if (ImGui::InputText("##value", buffer, sizeof(buffer)))
+                    component->setPropertyValue(property.name, std::string(buffer));
+                break;
+            }
+            case ScriptPropertyKind::Reference:
+            {
+                referenceTarget = hasReference
+                    ? component->getPropertyReference(property.name)
+                    : nullptr;
+                std::string buttonLabel = hasReference
+                    ? value.value("display", "Linked " + property.typeName)
+                    : "None (" + property.typeName + ")";
+                if (hasReference && property.typeName != "Entity")
+                    buttonLabel += " [" + property.typeName + "]";
+                ImGui::PushStyleColor(ImGuiCol_Button,
+                                      hasReference ? ImVec4(0.2f, 0.4f, 0.2f, 1.0f)
+                                                   : ImVec4(0.3f, 0.3f, 0.3f, 1.0f));
+                ImGui::Button((buttonLabel + "##value").c_str(),
+                              ImVec2(ImGui::GetContentRegionAvail().x, 0));
+                showReferenceTooltip = ImGui::IsItemHovered();
+                ImGui::PopStyleColor();
+
+                if (ImGui::BeginDragDropTarget())
+                {
+                    if (const ImGuiPayload* payload =
+                            ImGui::AcceptDragDropPayload("HIERARCHY_ENTITY"))
+                    {
+                        Entity* target = *static_cast<Entity**>(payload->Data);
+                        component->setPropertyReference(property.name, target);
+                    }
+                    ImGui::EndDragDropTarget();
+                }
+                if (ImGui::BeginPopupContextItem("script_reference_context"))
+                {
+                    if (ImGui::MenuItem("Clear Reference"))
+                        component->clearPropertyReference(property.name);
+                    ImGui::EndPopup();
+                }
+                break;
+            }
+            case ScriptPropertyKind::Unsupported:
+                break;
+        }
+
+        if (property.kind == ScriptPropertyKind::Reference && showReferenceTooltip)
+        {
+            ImGui::BeginTooltip();
+            ImGui::TextDisabled("Link to %s", property.typeName.c_str());
+            if (referenceTarget)
+            {
+                std::vector<std::string> pathParts;
+                for (Entity* current = referenceTarget; current; current = current->getParent())
+                    pathParts.push_back(current->getName());
+
+                std::string hierarchyPath;
+                for (auto it = pathParts.rbegin(); it != pathParts.rend(); ++it)
+                {
+                    if (!hierarchyPath.empty()) hierarchyPath += "/";
+                    hierarchyPath += *it;
+                }
+                ImGui::TextUnformatted(hierarchyPath.c_str());
+            }
+            else
+            {
+                ImGui::TextDisabled(hasReference ? "Target unavailable" : "No entity assigned");
+            }
+            if (!property.tooltip.empty())
+            {
+                ImGui::Separator();
+                ImGui::TextWrapped("%s", property.tooltip.c_str());
+            }
+            ImGui::EndTooltip();
+        }
+        else if (!property.tooltip.empty() && ImGui::IsItemHovered())
+        {
+            ImGui::SetTooltip("%s", property.tooltip.c_str());
+        }
+        ImGui::PopID();
     }
 
-    ImGui::TreePop();
+    ImGui::EndTable();
+    if (!hasVisibleProperties)
+        ImGui::TextDisabled("No exposed script properties.");
+}
+
+static void OpenScriptFile(const std::filesystem::path& path)
+{
+    if (path.empty()) return;
+
+#if defined(_WIN32)
+    const HINSTANCE result = ShellExecuteW(nullptr, L"open", path.c_str(),
+                                           nullptr, nullptr, SW_SHOWNORMAL);
+    if (reinterpret_cast<INT_PTR>(result) <= 32)
+        std::cerr << "Failed to open script file (ShellExecute error "
+                  << reinterpret_cast<INT_PTR>(result) << "): "
+                  << path.string() << '\n';
+#else
+    std::string filePath = path.string();
+    pid_t processId = 0;
+#if defined(__APPLE__)
+    char opener[] = "open";
+#else
+    char opener[] = "xdg-open";
+#endif
+    char* arguments[] = {opener, filePath.data(), nullptr};
+    const int spawnResult = posix_spawnp(&processId, opener, nullptr, nullptr,
+                                         arguments, environ);
+    if (spawnResult != 0)
+    {
+        std::cerr << "Failed to launch " << opener << " for script file "
+                  << path.string() << ": " << std::strerror(spawnResult) << '\n';
+        return;
+    }
+
+    int status = 0;
+    pid_t waitResult;
+    do
+    {
+        waitResult = waitpid(processId, &status, 0);
+    } while (waitResult == -1 && errno == EINTR);
+
+    if (waitResult == -1)
+        std::cerr << "Failed waiting for " << opener << " to open script file "
+                  << path.string() << ": " << std::strerror(errno) << '\n';
+    else if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
+        std::cerr << opener << " failed to open script file: "
+                  << path.string() << '\n';
+#endif
+}
+
+static void DrawScriptComponent(ScriptComponent* component)
+{
+    if (!component) return;
+
+    const std::string relativePath = ProjectManager::Get().makeProjectRelative(component->scriptPath);
+    ImGui::TextDisabled("%s", relativePath.c_str());
+    ImGui::SameLine();
+
+    if (ImGui::Button(ICON_MDI_PENCIL))
+    {
+        OpenScriptFile(ProjectManager::Get().resolveProjectPath(component->scriptPath));
+    }
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Open script file");
+
+    if (component->m_isInitialized) {
+        ImGui::Separator();
+        DrawScriptProperties(component);
+    }
 }
 
 void RegisterComponentsUI() {
@@ -841,11 +1059,13 @@ void RegisterComponentsUI() {
         auto* comp = static_cast<AnimatorComponent*>(c);
         if (!comp->m_clips.empty())
         {
+            if (!BeginPropertyTable("AnimatorProperties")) return;
             auto& clips = comp->m_clips;
             
             const char* title = comp->m_currentClipIndex == -1 ? "<no selected>" : clips[comp->m_currentClipIndex]->name.c_str();
             
-            if (ImGui::BeginCombo("##sequence combo", title, ImGuiComboFlags_None))
+            BeginPropertyRow("Sequence");
+            if (ImGui::BeginCombo("##sequenceCombo", title, ImGuiComboFlags_None))
             {
                 for (int i = 0; i < clips.size(); ++i)
                 {
@@ -861,6 +1081,7 @@ void RegisterComponentsUI() {
                 
                 ImGui::EndCombo();
             }
+            ImGui::EndTable();
         }
     });
     
@@ -871,34 +1092,15 @@ void RegisterComponentsUI() {
     
     inspector.Register<ScriptComponent>("Script", [](Component* c, InspectorPanel* p) {
         auto* comp = static_cast<ScriptComponent*>(c);
-        
-        ImGui::TextDisabled("%s", comp->scriptPath.c_str());
-        
-        if (comp->m_isInitialized)
-        {
-            if (ImGui::Button("Edit")) {
-                
-#if defined(_WIN32)
-                // Для Windows: открывает файл в программе по умолчанию (обычно Блокнот)
-                std::string command = "start \"" + comp->scriptPath + "\"";
-#elif defined(__APPLE__)
-                // Для macOS
-                std::string command = "open \"" + comp->scriptPath + "\"";
-#else
-                // Для Linux
-                std::string command = "xdg-open \"" + comp->scriptPath + "\"";
-#endif
-                
-                std::system(command.c_str());
-            }
-            
-            DrawScriptProperties(comp);
-        }
+        DrawScriptComponent(comp);
     });
     
     inspector.Register<MovementComponent>("Movement", [](Component* c, InspectorPanel* p) {
         auto* comp = static_cast<MovementComponent*>(c);
-        ImGui::DragFloat("Walk Speed##Movement", &comp->m_forwardspeed, 10.f, 0.0f, 1000.0f, "%.0f");
+        if (!BeginPropertyTable("MovementProperties")) return;
+        BeginPropertyRow("Walk Speed");
+        ImGui::DragFloat("##walkSpeed", &comp->m_forwardspeed, 10.f, 0.0f, 1000.0f, "%.0f");
+        ImGui::EndTable();
     });
     
     inspector.Register<ColliderComponent>("Collision", [](Component* c, InspectorPanel* p) {
@@ -918,11 +1120,16 @@ void RegisterComponentsUI() {
 
     inspector.Register<CameraComponent>("Camera", [](Component* c, InspectorPanel* p) {
         auto* comp = static_cast<CameraComponent*>(c);
-        ImGui::DragFloat("Field of view##Camera", &comp->fov, 10.f, 30.0f, 100.0f, "%.0f");
-        ImGui::InputScalar("Camera Stack##Camera", ImGuiDataType_U32, &comp->cameraStackId);
-        ImGui::Checkbox("Overlay Camera", &comp->m_isOverlay);
+        if (!BeginPropertyTable("CameraProperties")) return;
+        BeginPropertyRow("Field of view");
+        ImGui::DragFloat("##fov", &comp->fov, 10.f, 30.0f, 100.0f, "%.0f");
+        BeginPropertyRow("Camera Stack");
+        ImGui::InputScalar("##cameraStack", ImGuiDataType_U32, &comp->cameraStackId);
+        BeginPropertyRow("Overlay Camera");
+        ImGui::Checkbox("##overlayCamera", &comp->m_isOverlay);
         if (!comp->m_isOverlay)
         {
+            BeginPropertyRow("Primary Camera");
             if (ImGui::Button("Make Primary##Camera"))
             {
                 if (auto* scene = SceneManager::Get().getActiveScene())
@@ -934,7 +1141,10 @@ void RegisterComponentsUI() {
             ImGui::TextUnformatted(comp->m_isPrimary ? "Primary" : "Secondary");
         }
         DrawCollisionBits("Culling Mask", comp->cullingMask);
-        ImGui::Checkbox("Clear Depth Only", &comp->clearDepthOnly);
-        ImGui::DragFloat("Depth##Camera", &comp->depth, 1.f, 0.0f, 100.0f, "%.0f");
+        BeginPropertyRow("Clear Depth Only");
+        ImGui::Checkbox("##clearDepthOnly", &comp->clearDepthOnly);
+        BeginPropertyRow("Depth");
+        ImGui::DragFloat("##depth", &comp->depth, 1.f, 0.0f, 100.0f, "%.0f");
+        ImGui::EndTable();
     });
 }

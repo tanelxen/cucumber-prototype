@@ -449,6 +449,9 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 
 target_link_libraries(${PROJECT_NAME} PRIVATE glad glfw ImGuizmo miniaudio angelscript_addons Jolt)
 
+if(WIN32)
+    target_link_libraries(${PROJECT_NAME} PRIVATE shell32)
+endif()
 
 
 set(RESOURCES_SOURCE_DIR "${CMAKE_SOURCE_DIR}/resources")

@@ -50,6 +50,7 @@ public:
     IScriptInstance* getScriptInstance() const { return m_scriptInstance.get(); }
     const std::vector<ScriptPropertyDescriptor>& getScriptProperties() const;
     nlohmann::json getPropertyValue(const std::string& name) const;
+    Entity* getPropertyReference(const std::string& name) const;
     bool setPropertyValue(const std::string& name, const nlohmann::json& value);
     bool setPropertyReference(const std::string& name, Entity* target);
     bool clearPropertyReference(const std::string& name);

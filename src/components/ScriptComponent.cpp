@@ -55,6 +55,11 @@ nlohmann::json ScriptComponent::getPropertyValue(const std::string& name) const
     return getPropertyValue(name, nullptr);
 }
 
+Entity* ScriptComponent::getPropertyReference(const std::string& name) const
+{
+    return m_scriptInstance ? m_scriptInstance->getPropertyReference(name) : nullptr;
+}
+
 nlohmann::json ScriptComponent::getPropertyValue(
     const std::string& name, const Entity* prefabRoot) const
 {
@@ -68,7 +73,10 @@ nlohmann::json ScriptComponent::getPropertyValue(
         Entity* target = m_scriptInstance->getPropertyReference(name);
         if (!target) return nullptr;
 
-        nlohmann::json value = {{"type", property.typeName}, {"display", target->getName()}};
+        nlohmann::json value = {
+            {"type", property.typeName},
+            {"display", target->getName()}
+        };
         if (!prefabRoot && owner && owner->isPrefabInstance())
         {
             for (const Entity* current = owner; current; current = current->getParent())
