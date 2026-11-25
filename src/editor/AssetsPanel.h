@@ -59,6 +59,12 @@ public:
     void setRootPath(const std::filesystem::path& rootPath);
     
 private:
+    struct IconTexture {
+        RenderDevice::handle_t handle = 0;
+        int width = 0;
+        int height = 0;
+    };
+
     void processDirectory(const std::filesystem::path& absolutePath, std::shared_ptr<DirectoryInfo>& info);
     void changeDirectory(std::shared_ptr<DirectoryInfo>& directory);
     void searchRecursive(const std::string& query, const std::shared_ptr<DirectoryInfo>& dir, std::vector<BrowserItem>& results);
@@ -70,7 +76,7 @@ private:
     void renderDeleteDialog();
     void handleShortcuts();
     
-    RenderDevice::handle_t loadTextureFromFile(const std::filesystem::path& path);
+    IconTexture loadTextureFromFile(const std::filesystem::path& path);
     std::shared_ptr<DirectoryInfo> findDirectoryByPath(const std::shared_ptr<DirectoryInfo>& root, const std::filesystem::path& path);
     AssetType getAssetTypeFromExtension(const std::string& extension) const;
     
@@ -92,7 +98,7 @@ private:
     std::string m_createScriptError;
     
     // Хендлы текстур-иконок
-    std::map<AssetType, RenderDevice::handle_t> m_icons;
+    std::map<AssetType, IconTexture> m_icons;
     std::map<std::string, AssetType> m_extensionMap;
     
     bool m_isHovered = false;
@@ -100,15 +106,16 @@ private:
     bool m_openCreateScriptPopup = false;
     bool m_refreshAfterPrefabDrop = false;
     
-    enum class ThumbnailSize {
+    enum class PreviewSize {
         XS = 0,
         S,
         M,
         L
     };
     
-    ThumbnailSize m_currentSizeSetting = ThumbnailSize::M; // Размер по умолчанию
-    float m_thumbnailSize = 64.0f; // Оставляем для внутренних расчетов сетки
+    float previewSizePixels() const;
+
+    PreviewSize m_currentSizeSetting = PreviewSize::M;
     
 private:
     // Переменные для Finder-style переименования

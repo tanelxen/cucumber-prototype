@@ -29,6 +29,18 @@
 
 namespace
 {
+constexpr float kAssetCardGap = 8.0f;
+constexpr float kAssetCardNameFontScale = 0.80f;
+constexpr float kAssetCardTypeFontScale = 0.65f;
+constexpr float kAssetCardNameTopPadding = 7.0f;
+constexpr float kAssetCardNameTypeGap = 4.0f;
+constexpr float kAssetCardBottomPadding = 7.0f;
+constexpr float kAssetCardTextSidePadding = 8.0f;
+constexpr float kAssetCardCornerRounding = 6.0f;
+constexpr float kAssetPreviewInset = 1.0f;
+constexpr float kAssetPreviewCornerRounding = 5.0f;
+constexpr int kAssetCardMaxNameLines = 3;
+
 bool IsPathWithin(const std::filesystem::path& path, const std::filesystem::path& directory)
 {
     auto pathPart = path.begin();
@@ -39,6 +51,53 @@ bool IsPathWithin(const std::filesystem::path& path, const std::filesystem::path
             return false;
     }
     return true;
+}
+
+void AddCenteredWrappedText(ImDrawList* drawList, ImFont* font, float fontSize,
+                            const char* text, const ImVec2& areaMin, const ImVec2& areaMax,
+                            ImU32 color, int maxLines)
+{
+    const float wrapWidth = areaMax.x - areaMin.x;
+    const char* textEnd = text + std::strlen(text);
+    const char* remaining = text;
+    std::vector<std::string> lines;
+
+    while (remaining < textEnd && static_cast<int>(lines.size()) < maxLines)
+    {
+        while (remaining < textEnd && std::isspace(static_cast<unsigned char>(*remaining)))
+            ++remaining;
+        if (remaining >= textEnd) break;
+
+        const char* lineEnd = font->CalcWordWrapPosition(fontSize, remaining, textEnd, wrapWidth);
+        if (lineEnd <= remaining)
+        {
+            lineEnd = remaining + 1;
+            while (lineEnd < textEnd &&
+                   (static_cast<unsigned char>(*lineEnd) & 0xC0) == 0x80)
+                ++lineEnd;
+        }
+
+        const char* trimmedEnd = lineEnd;
+        while (trimmedEnd > remaining &&
+               std::isspace(static_cast<unsigned char>(trimmedEnd[-1])))
+            --trimmedEnd;
+        lines.emplace_back(remaining, trimmedEnd);
+        remaining = lineEnd;
+    }
+
+    const float lineHeight = fontSize;
+    float y = areaMin.y;
+    drawList->PushClipRect(areaMin, areaMax, true);
+    for (const std::string& line : lines)
+    {
+        const float lineWidth = font->CalcTextSizeA(
+            fontSize, wrapWidth, 0.0f, line.data(), line.data() + line.size()).x;
+        const ImVec2 position(areaMin.x + (wrapWidth - lineWidth) * 0.5f, y);
+        drawList->AddText(font, fontSize, position, color,
+                          line.data(), line.data() + line.size());
+        y += lineHeight;
+    }
+    drawList->PopClipRect();
 }
 
 bool SaveDraggedEntityAsPrefab(WorldScene* scene, Entity* entity,
@@ -118,6 +177,22 @@ bool AcceptHierarchyEntityDrop(const std::filesystem::path& targetDirectory)
     }
     return false;
 }
+
+const char* AssetTypeLabel(AssetType type)
+{
+    switch (type)
+    {
+        case AssetType_Folder: return "Folder";
+        case AssetType_Texture: return "Texture";
+        case AssetType_Mesh: return "3D Model";
+        case AssetType_Audio: return "Audio";
+        case AssetType_Scene: return "Scene";
+        case AssetType_Prefab: return "Prefab";
+        case AssetType_Script: return "Script";
+        case AssetType_Map: return "Map";
+        default: return "File";
+    }
+}
 }
 
 AssetsPanel::AssetsPanel(const std::filesystem::path& rootPath) : EditorPanel(ICON_MDI_FOLDER_STAR " Assets###Assets"), m_rootPath(std::filesystem::absolute(rootPath))
@@ -158,20 +233,35 @@ void AssetsPanel::setRootPath(const std::filesystem::path& rootPath)
     refresh();
 }
 
-RenderDevice::handle_t AssetsPanel::loadTextureFromFile(const std::filesystem::path& path)
+AssetsPanel::IconTexture AssetsPanel::loadTextureFromFile(const std::filesystem::path& path)
 {
-    if (!std::filesystem::exists(path)) return 0;
+    if (!std::filesystem::exists(path)) return {};
     
     int width, height, channels;
     unsigned char* data = stbi_load(path.string().c_str(), &width, &height, &channels, 4);
     
-    if (!data) return 0;
+    if (!data) return {};
     
     // Вне зависимости от каналов, запрашиваем 4 (RGBA) через stb_image, поэтому hasAlpha = true
-    RenderDevice::handle_t texture = RenderDevice::makeTexture(width, height, true, true, data);
+    IconTexture texture;
+    texture.handle = RenderDevice::makeTexture(width, height, true, true, data);
+    texture.width = width;
+    texture.height = height;
     
     stbi_image_free(data);
     return texture;
+}
+
+float AssetsPanel::previewSizePixels() const
+{
+    switch (m_currentSizeSetting)
+    {
+        case PreviewSize::XS: return 48.0f;
+        case PreviewSize::S: return 72.0f;
+        case PreviewSize::M: return 96.0f;
+        case PreviewSize::L: return 120.0f;
+    }
+    return 64.0f;
 }
 
 AssetType AssetsPanel::getAssetTypeFromExtension(const std::string& extension) const
@@ -507,7 +597,8 @@ void AssetsPanel::renderTopBar(float height)
     ImGui::BeginChild("##top_bar", ImVec2(0, height));
     
     ImGui::BeginDisabled(!m_previousDirectory);
-    if (ImGui::Button("<")) {
+    if (ImGui::Button(ICON_MDI_ARROW_LEFT))
+    {
         m_nextDirectory = m_currentDirectory;
         changeDirectory(m_previousDirectory);
     }
@@ -516,7 +607,8 @@ void AssetsPanel::renderTopBar(float height)
     ImGui::SameLine();
     
     ImGui::BeginDisabled(!m_nextDirectory || m_nextDirectory == m_currentDirectory);
-    if (ImGui::Button(">")) {
+    if (ImGui::Button(ICON_MDI_ARROW_RIGHT))
+    {
         changeDirectory(m_nextDirectory);
     }
     ImGui::EndDisabled();
@@ -556,20 +648,19 @@ void AssetsPanel::renderTopBar(float height)
     
     // Выравнивание кнопок размеров по правому краю тулбара
     // 4 кнопки по ~30px каждая + отступы между ними = ~130px свободного места справа
-    ImGui::SameLine(ImGui::GetWindowWidth() - 135.0f);
+    ImGui::SameLine(ImGui::GetWindowWidth() - 120.0f);
     
-    // Массив настроек: { Название, Размер в пикселях }
-    struct SizePreset { const char* label; float pixels; ThumbnailSize sizeEnum; };
+    struct SizePreset { const char* label; PreviewSize size; };
     const SizePreset presets[] = {
-        { "XS", 32.0f,  ThumbnailSize::XS },
-        { "S",  48.0f,  ThumbnailSize::S  },
-        { "M",  64.0f,  ThumbnailSize::M  },
-        { "L",  96.0f,  ThumbnailSize::L  }
+        { "XS", PreviewSize::XS },
+        { "S",  PreviewSize::S },
+        { "M",  PreviewSize::M },
+        { "L",  PreviewSize::L }
     };
     
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(2, 0)); // Делаем кнопки плотнее друг к другу
     for (const auto& preset : presets) {
-        bool isActive = (m_currentSizeSetting == preset.sizeEnum);
+        bool isActive = (m_currentSizeSetting == preset.size);
         
         // Если кнопка активна, подсвечиваем её цветом выделения (как в macOS/Unity)
         if (isActive) {
@@ -582,8 +673,7 @@ void AssetsPanel::renderTopBar(float height)
         }
         
         if (ImGui::Button(preset.label, ImVec2(28.0f, 0.0f))) {
-            m_currentSizeSetting = preset.sizeEnum;
-            m_thumbnailSize = preset.pixels;
+            m_currentSizeSetting = preset.size;
         }
         
         ImGui::PopStyleColor(2);
@@ -600,13 +690,25 @@ void AssetsPanel::renderTopBar(float height)
 
 void AssetsPanel::renderGridItems()
 {
-    float padding = 12.0f;
-    float cellSize = m_thumbnailSize + padding;
-    float panelWidth = ImGui::GetContentRegionAvail().x;
-    int columnCount = (int)(panelWidth / cellSize);
+    const float cardGap = kAssetCardGap;
+    const float previewSize = previewSizePixels();
+    const float cardWidth = previewSize;
+    const float imageHeight = previewSize;
+    const float nameFontSize = ImGui::GetFontSize() * kAssetCardNameFontScale;
+    const float typeFontSize = ImGui::GetFontSize() * kAssetCardTypeFontScale;
+    const float cardHeight = imageHeight + kAssetCardNameTopPadding +
+                             nameFontSize * kAssetCardMaxNameLines +
+                             kAssetCardNameTypeGap + typeFontSize +
+                             kAssetCardBottomPadding;
+    const float cellSize = cardWidth + cardGap;
+    const float panelWidth = ImGui::GetContentRegionAvail().x;
+    int columnCount = static_cast<int>((panelWidth + cardGap) / cellSize);
     if (columnCount < 1) columnCount = 1;
-    
+
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
     ImGui::Columns(columnCount, nullptr, false);
+    for (int column = 1; column < columnCount; ++column)
+        ImGui::SetColumnOffset(column, column * cellSize);
     
     bool openDeleteModal = false;
     
@@ -653,15 +755,12 @@ void AssetsPanel::renderGridItems()
     {
         ImGui::PushID(item.fullPath.string().c_str());
         
-        RenderDevice::handle_t icon = m_icons.contains(item.assetType) ? m_icons[item.assetType] : m_icons[AssetType_Unknown];
+        const IconTexture& iconInfo = m_icons.contains(item.assetType)
+            ? m_icons.at(item.assetType)
+            : m_icons.at(AssetType_Unknown);
+        const RenderDevice::handle_t icon = iconInfo.handle;
         
         bool isSelected = std::find(m_selectedPaths.begin(), m_selectedPaths.end(), item.fullPath) != m_selectedPaths.end();
-        
-        if (isSelected) {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_HeaderActive]);
-        } else {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-        }
         
         const TextureLibrary::Preview* texturePreview = nullptr;
         if (item.type == BrowserItem::Type::File && item.assetType == AssetType_Texture)
@@ -670,38 +769,97 @@ void AssetsPanel::renderGridItems()
             const TextureLibrary::Preview& preview = TextureLibrary::Get().preview(textureName);
             if (preview.state == TextureLibrary::Preview::State::Ready) texturePreview = &preview;
         }
-        
+
+        const ImVec2 tileMin = ImGui::GetCursorScreenPos();
+        ImGui::InvisibleButton("##tile", ImVec2(cardWidth, cardHeight));
+        const bool tileHovered = ImGui::IsItemHovered();
+        const ImVec2 tileMax(tileMin.x + cardWidth, tileMin.y + cardHeight);
+        const float rounding = kAssetCardCornerRounding;
+        ImDrawList* drawList = ImGui::GetWindowDrawList();
+        const bool isFolder = item.type == BrowserItem::Type::Directory;
+
+        if (!isFolder || isSelected || tileHovered)
+        {
+            const ImU32 cardColor = isSelected
+                ? IM_COL32(94, 96, 100, 255)
+                : tileHovered ? IM_COL32(70, 72, 76, 255) : IM_COL32(58, 60, 64, 255);
+            drawList->AddRectFilled(tileMin, tileMax, cardColor, rounding);
+        }
+
+        const ImVec2 imageMin(tileMin.x + kAssetPreviewInset,
+                              tileMin.y + kAssetPreviewInset);
+        const ImVec2 imageMax(tileMin.x + cardWidth - kAssetPreviewInset,
+                              tileMin.y + imageHeight - kAssetPreviewInset);
+        const float imageAreaWidth = imageMax.x - imageMin.x;
+        const float imageAreaHeight = imageMax.y - imageMin.y;
+        ImVec4 browserBackground = ImGui::GetStyle().Colors[ImGuiCol_ChildBg];
+        if (browserBackground.w <= 0.0f)
+            browserBackground = ImGui::GetStyle().Colors[ImGuiCol_WindowBg];
+        drawList->AddRectFilled(imageMin, imageMax,
+                                isFolder ? ImGui::GetColorU32(browserBackground)
+                                         : IM_COL32(25, 26, 29, 255),
+                                kAssetPreviewCornerRounding);
+
         if (texturePreview)
         {
-            // Кнопка-подложка нужного размера даёт рамку, hover и выделение; картинка вписывается поверх с сохранением пропорций
-            ImGui::Button("##btn", ImVec2(m_thumbnailSize, m_thumbnailSize));
-            const ImVec2 itemMin = ImGui::GetItemRectMin();
-            const float inner = m_thumbnailSize - 4.0f;
-            const float aspect = texturePreview->height > 0 ? float(texturePreview->width) / texturePreview->height : 1.0f;
-            const ImVec2 size = aspect >= 1.0f ? ImVec2(inner, inner / aspect) : ImVec2(inner * aspect, inner);
-            const ImVec2 p0(itemMin.x + (m_thumbnailSize - size.x) * 0.5f, itemMin.y + (m_thumbnailSize - size.y) * 0.5f);
-            ImGui::GetWindowDrawList()->AddImage((ImTextureID)(uintptr_t)texturePreview->handle, p0, ImVec2(p0.x + size.x, p0.y + size.y));
+            const float previewAspect = texturePreview->height > 0
+                ? static_cast<float>(texturePreview->width) / texturePreview->height
+                : 1.0f;
+            const float previewWidth = previewAspect >= 1.0f
+                ? imageAreaWidth
+                : imageAreaHeight * previewAspect;
+            const float previewHeight = previewAspect >= 1.0f
+                ? imageAreaWidth / previewAspect
+                : imageAreaHeight;
+            const ImVec2 previewMin(imageMin.x + (imageAreaWidth - previewWidth) * 0.5f,
+                                    imageMin.y + (imageAreaHeight - previewHeight) * 0.5f);
+            const ImVec2 previewMax(previewMin.x + previewWidth,
+                                    previewMin.y + previewHeight);
+            drawList->AddImageRounded((ImTextureID)(uintptr_t)texturePreview->handle,
+                                      previewMin, previewMax, ImVec2(0, 0), ImVec2(1, 1),
+                                      IM_COL32_WHITE, kAssetPreviewCornerRounding);
         }
         else if (icon != 0)
         {
-            ImVec4 tintColor = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
-            if (item.type == BrowserItem::Type::Directory) {
-                tintColor = ImVec4(0.32f, 0.68f, 0.89f, 1.0f);
-            }
-            
-            ImGui::ImageButton("##btn", (ImTextureID)(uintptr_t)icon, ImVec2(m_thumbnailSize, m_thumbnailSize), ImVec2(0,0), ImVec2(1,1), ImVec4(0,0,0,0), tintColor);
+            const ImU32 tint = IM_COL32(255, 255, 255, 255);
+            const float iconAspect = iconInfo.height > 0
+                ? static_cast<float>(iconInfo.width) / iconInfo.height
+                : imageAreaWidth / imageAreaHeight;
+            const float iconWidth = iconAspect >= imageAreaWidth / imageAreaHeight
+                ? imageAreaWidth
+                : imageAreaHeight * iconAspect;
+            const float iconHeight = iconAspect >= imageAreaWidth / imageAreaHeight
+                ? imageAreaWidth / iconAspect
+                : imageAreaHeight;
+            const ImVec2 iconMin(imageMin.x + (imageAreaWidth - iconWidth) * 0.5f,
+                                 imageMin.y + (imageAreaHeight - iconHeight) * 0.5f);
+            const ImVec2 iconMax(iconMin.x + iconWidth, iconMin.y + iconHeight);
+            drawList->AddImageRounded((ImTextureID)(uintptr_t)icon, iconMin, iconMax,
+                                      ImVec2(0, 0), ImVec2(1, 1), tint,
+                                      kAssetPreviewCornerRounding);
         }
         else
         {
-            ImGui::Button(item.type == BrowserItem::Type::Directory ? "[DIR]" : "[FILE]", ImVec2(m_thumbnailSize, m_thumbnailSize));
+            const char* fallback = item.type == BrowserItem::Type::Directory ? "[DIR]" : "[FILE]";
+            const ImVec2 textSize = ImGui::CalcTextSize(fallback);
+            drawList->AddText(ImVec2(imageMin.x + (imageMax.x - imageMin.x - textSize.x) * 0.5f,
+                                     imageMin.y + (imageMax.y - imageMin.y - textSize.y) * 0.5f),
+                              IM_COL32(190, 192, 196, 255), fallback);
         }
-        
-        ImGui::PopStyleColor();
+
+        // if (!isFolder || isSelected || tileHovered)
+        // {
+        //     drawList->AddRect(tileMin, tileMax,
+        //                       isSelected ? IM_COL32(154, 255, 198, 200)
+        //                                  : IM_COL32(255, 255, 255, tileHovered ? 40 : 18),
+        //                       rounding);
+        // }
         
         // ЛОГИКА 1: Клик по самой ИКОНКЕ (Выделение / Вход в папку)
-        if (ImGui::IsItemHovered())
+        if (tileHovered)
         {
-            if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+            const bool clickedImage = ImGui::GetIO().MousePos.y < tileMin.y + imageHeight;
+            if (clickedImage && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
                 if (item.type == BrowserItem::Type::Directory) {
                     auto found = findDirectoryByPath(m_baseDirectory, std::filesystem::relative(item.fullPath, m_rootPath));
                     if (found) changeDirectory(found);
@@ -718,7 +876,13 @@ void AssetsPanel::renderGridItems()
                 }
             }
             else if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
-                if (ImGui::GetIO().KeyCtrl) {
+                const bool clickedName = ImGui::GetIO().MousePos.y >= tileMin.y + imageHeight;
+                if (clickedName && isSelected && m_lastClickedPath == item.fullPath) {
+                    m_pathToRename = item.fullPath;
+                    std::snprintf(m_renameBuffer, sizeof(m_renameBuffer), "%s", item.name.c_str());
+                    m_focusRenameInput = true;
+                }
+                else if (ImGui::GetIO().KeyCtrl) {
                     if (isSelected) m_selectedPaths.erase(std::remove(m_selectedPaths.begin(), m_selectedPaths.end(), item.fullPath), m_selectedPaths.end());
                     else m_selectedPaths.push_back(item.fullPath);
                 } else {
@@ -780,12 +944,19 @@ void AssetsPanel::renderGridItems()
             ImGui::EndPopup();
         }
         
-        // --- Переходим к отрисовке названия (уменьшаем шрифт) ---
-        ImGui::SetWindowFontScale(0.85f);
-        
+        const float nameTop = tileMin.y + imageHeight + kAssetCardNameTopPadding;
+        const float typeTop = tileMax.y - typeFontSize - kAssetCardBottomPadding;
+        const ImVec2 nameMin(tileMin.x + kAssetCardTextSidePadding, nameTop);
+        const ImVec2 nameMax(tileMax.x - kAssetCardTextSidePadding, isFolder
+            ? tileMax.y - kAssetCardBottomPadding
+            : std::min(typeTop - kAssetCardNameTypeGap,
+                       nameTop + nameFontSize * kAssetCardMaxNameLines));
+        const ImVec4 nameClip(nameMin.x, nameMin.y, nameMax.x, nameMax.y);
+
         if (m_pathToRename == item.fullPath)
         {
-            ImGui::SetNextItemWidth(m_thumbnailSize + padding);
+            ImGui::SetCursorScreenPos(nameMin);
+            ImGui::SetNextItemWidth(cardWidth - 16.0f);
             if (m_focusRenameInput) { ImGui::SetKeyboardFocusHere(); m_focusRenameInput = false; }
             
             bool shouldRename = false;
@@ -813,40 +984,37 @@ void AssetsPanel::renderGridItems()
         }
         else
         {
-            // Вывод отцентрированного текста без расширения
-            std::string text = item.name;
-            float textWidth = ImGui::CalcTextSize(text.c_str()).x;
-            float columnWidth = ImGui::GetColumnWidth();
-            
-            if (textWidth < columnWidth) {
-                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (columnWidth - textWidth) * 0.5f - ImGui::GetStyle().ItemSpacing.x);
-            }
-            ImGui::TextWrapped("%s", text.c_str());
-            
-            // Одиночный клик по тексту для активации Finder-Style переименования
-            if (ImGui::IsItemHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Left))
+            if (isFolder)
             {
-                if (isSelected && m_lastClickedPath == item.fullPath)
-                {
-                    m_pathToRename = item.fullPath;
-                    std::snprintf(m_renameBuffer, sizeof(m_renameBuffer), "%s", item.name.c_str());
-                    m_focusRenameInput = true;
-                }
-                else
-                {
-                    m_selectedPaths = { item.fullPath };
-                    m_lastClickedPath = item.fullPath;
-                }
+                AddCenteredWrappedText(drawList, ImGui::GetFont(), nameFontSize,
+                                       item.name.c_str(), nameMin, nameMax,
+                                       ImGui::GetColorU32(ImGuiCol_Text),
+                                       kAssetCardMaxNameLines);
+            }
+            else
+            {
+                drawList->AddText(ImGui::GetFont(), nameFontSize, nameMin,
+                                  ImGui::GetColorU32(ImGuiCol_Text), item.name.c_str(),
+                                  nullptr, nameMax.x - nameMin.x, &nameClip);
             }
         }
-        
-        ImGui::SetWindowFontScale(1.0f);
+
+        if (!isFolder)
+        {
+            drawList->AddText(ImGui::GetFont(), typeFontSize,
+                              ImVec2(tileMin.x + 8.0f, typeTop),
+                              IM_COL32(157, 165, 176, 255), AssetTypeLabel(item.assetType));
+        }
+
+        ImGui::SetCursorScreenPos(ImVec2(tileMin.x, tileMax.y + cardGap));
+        ImGui::Dummy(ImVec2(0.0f, 0.0f));
         
         ImGui::NextColumn();
         ImGui::PopID();
     }
     
     ImGui::Columns(1);
+    ImGui::PopStyleVar();
     
     renderCreateScriptDialog();
     if (openDeleteModal) ImGui::OpenPopup("Delete Items?");
