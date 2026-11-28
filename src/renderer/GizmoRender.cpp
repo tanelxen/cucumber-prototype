@@ -126,6 +126,7 @@ void PlaneGrid::draw(const glm::mat4& view, const glm::mat4& proj, bool ortho, f
     
     s_gridShader.bind();
     s_gridShader.setUniform("uInvViewProj", glm::inverse(proj * view));
+    s_gridShader.setUniform("uViewProj", proj * view);
     s_gridShader.setUniform("uPerspective", !ortho);
     s_gridShader.setUniform("uCameraPos", cameraPos);
     s_gridShader.setUniform("uRight", right);
@@ -151,6 +152,8 @@ void PlaneGrid::draw(const glm::mat4& view, const glm::mat4& proj, bool ortho, f
     glDisable(GL_CULL_FACE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
     glDepthMask(GL_FALSE);
     
     glBindVertexArray(m_vao);

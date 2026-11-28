@@ -419,12 +419,6 @@ namespace RenderDevice {
 //            g_sky.draw(desc.camera.view, desc.camera.proj);
         }
         
-        if (desc.flags & ViewFlag::Grid)
-        {
-            GizmoRender::Get().DrawGrid(desc.camera.view, desc.camera.proj, desc.camera.ortho, desc.gridStep, desc.size);
-            GLState::invalidate();
-        }
-        
         // ---- Сцена ----
         uploadLights(view);
         
@@ -441,6 +435,12 @@ namespace RenderDevice {
         
         GLState::depthMask(true);
         drawPass(ctx, view.opaquePass);
+        
+        if (desc.flags & ViewFlag::Grid)
+        {
+            GizmoRender::Get().DrawGrid(desc.camera.view, desc.camera.proj, desc.camera.ortho, desc.gridStep, desc.size);
+            GLState::invalidate();
+        }
         
         GLState::depthMask(false);
         drawPass(ctx, view.transparentPass);

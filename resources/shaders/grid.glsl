@@ -10,10 +10,12 @@
 //   Оси uRight / uUp при этом (1,0,0) и (0,0,1): так же задаёт плоскость сетки и ортографика.
 
 uniform mat4 uInvViewProj;
+uniform mat4 uViewProj;
 uniform vec3 uRight;
 uniform vec3 uUp;
 
 out vec2 vPlane;    // ортографика: координаты точки в плоскости вида
+out vec3 vPlanePoint;
 out vec3 vNear;     // перспектива: луч через пиксель (точки на ближней и дальней плоскостях).
 out vec3 vFar;      // Обе плоскости проецируются аффинно, поэтому линейная интерполяция по экрану точна.
 
@@ -33,6 +35,7 @@ void main()
 
     // В ортографике проекция параллельная: от глубины точка в плоскости вида не зависит
     vec3 onViewPlane = unproject(ndc, 0.0);
+    vPlanePoint = onViewPlane;
     vPlane = vec2(dot(onViewPlane, uRight), dot(onViewPlane, uUp));
 }
 
@@ -40,10 +43,12 @@ void main()
 #version 410 core
 
 in vec2 vPlane;
+in vec3 vPlanePoint;
 in vec3 vNear;
 in vec3 vFar;
 out vec4 FragColor;
 
+uniform mat4 uViewProj;
 uniform bool uPerspective;
 uniform vec3 uCameraPos;
 uniform vec3 uCameraForward;
@@ -71,6 +76,7 @@ const float kFadeStart = 2048.0;
 const float kFadeEnd = 8192.0;
 const float kHorizonFade = 0.08;    // модуль sin угла луча к плоскости, ниже которого сетка гаснет
 const float kMinGrazing = 0.05;     // нижняя граница sin угла при расчёте детализации (клетки вдоль взгляда сжаты в 1/sin раз)
+const float kDepthOffset = 0.000001;  // небольшой сдвиг к камере для предотвращения z-fighting
 
 // Покрытие пикселя линиями сетки с шагом step (1 на линии, 0 между, края сглажены).
 // unitsPerPx: размер пикселя в мировых единицах по каждой оси сетки; widthPx: толщина линии в физических пикселях.
@@ -96,12 +102,13 @@ void main()
     float visibility = 1.0;
     bool hitsPlane = true;
     float lodUnitsPerPx = uPixelSize;   // ортографика: размер пикселя постоянный
+    vec3 hit = vPlanePoint;
 
     if (uPerspective)   // uniform: ветвление не мешает производным ниже
     {
         vec3 dir = vFar - vNear;
         float t = -vNear.y / dir.y;                 // пересечение с плоскостью y = 0
-        vec3 hit = vNear + dir * t;
+        hit = vNear + dir * t;
         plane = vec2(dot(hit, uRight), dot(hit, uUp));
 
         hitsPlane = t > 0.0;                        // NaN (луч параллелен плоскости) даёт false
@@ -152,5 +159,8 @@ void main()
 
     color.a *= visibility;
     if (color.a <= 0.003) discard;
+
+    vec4 gridClip = uViewProj * vec4(hit, 1.0);
+    gl_FragDepth = clamp(gridClip.z / gridClip.w * 0.5 + 0.5 - kDepthOffset, 0.0, 1.0);
     FragColor = color;
 }
