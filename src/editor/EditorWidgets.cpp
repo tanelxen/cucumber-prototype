@@ -21,8 +21,8 @@ namespace
         ImVec4 icon;
     };
 
-    constexpr float kButtonSize = 32.0f;
-    constexpr float kIconSize = 12.0f;
+    constexpr float kButtonSize = 23.0f;
+    constexpr float kIconSize = 8.0f;
 
     template <typename DrawIcon>
     bool TransportButton(const char* id, const TransportStyle& style, DrawIcon drawIcon)

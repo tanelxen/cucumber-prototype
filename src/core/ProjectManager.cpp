@@ -333,3 +333,13 @@ std::string ProjectManager::makeProjectRelative(const std::filesystem::path& pat
     
     return error ? path.generic_string() : relativePath.generic_string();
 }
+
+std::string ProjectManager::makeAssetsRelative(const std::filesystem::path& path) const
+{
+    if (!hasOpenProject() || path.empty()) return path.generic_string();
+
+    std::error_code error;
+    const auto relativePath = std::filesystem::relative(resolveProjectPath(path), assetsPath(), error);
+
+    return error ? path.generic_string() : relativePath.generic_string();
+}

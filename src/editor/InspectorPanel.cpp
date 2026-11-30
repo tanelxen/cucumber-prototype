@@ -11,6 +11,7 @@
 #include "EditorManager.h"
 #include "TexturingInspector.h"
 
+#include "core/ProjectManager.h"
 #include "components/RigidbodyComponent.h"
 #include "scene/Entity.h"
 #include "scene/World.h"
@@ -37,7 +38,7 @@ static bool s_isHovered;
 static void DrawPrefabInterfaceEditor(Entity* prefabRoot, const std::string& prefabPath);
 static void DrawEntityTags(Entity* entity);
 
-InspectorPanel::InspectorPanel() : EditorPanel(ICON_MDI_INFORMATION " Properties###Inspector")
+InspectorPanel::InspectorPanel() : EditorPanel(ICON_MDI_WRENCH " Details###Inspector")
 {
     RegisterComponentsUI();
 }
@@ -458,11 +459,11 @@ void InspectorPanel::DrawPrefabInstanceInspector(Entity* prefabRoot)
 {
     if (!prefabRoot || !prefabRoot->isPrefabRoot) return;
     
-    //    ImGui::Text("Prefab Instance: %s", prefabRoot->getName().c_str());
     ImGui::TextDisabled("%s", prefabRoot->uid.toText().c_str());
     DrawEntityTags(prefabRoot);
     ImGui::Separator();
-    ImGui::TextDisabled("Source: %s", prefabRoot->prefabAssetPath.c_str());
+    const std::string sourcePath = ProjectManager::Get().makeAssetsRelative(prefabRoot->prefabAssetPath);
+    ImGui::TextDisabled("Source: %s", sourcePath.c_str());
     ImGui::Separator();
     ImGui::Spacing();
 

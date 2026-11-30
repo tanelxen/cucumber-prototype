@@ -36,6 +36,7 @@ public:
     
     std::filesystem::path resolveProjectPath(const std::filesystem::path& path) const;
     std::string makeProjectRelative(const std::filesystem::path& path) const;
+    std::string makeAssetsRelative(const std::filesystem::path& path) const;
     std::vector<std::filesystem::path> recentProjects() const { return m_recentProjects; }
 
 private:

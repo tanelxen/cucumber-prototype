@@ -49,6 +49,11 @@ namespace
 ToolbarAction DrawViewportToolbar(EditorViewport& viewport, float& gridSize,
                                   bool showGridSize, bool focused, bool simulating, bool editing)
 {
+    ImVec2 cursorPos = ImGui::GetCursorPos();
+    cursorPos.x += 7.0f;
+    cursorPos.y += 3.0f;
+    ImGui::SetCursorPos(cursorPos);
+
     EditorCamera& camera = viewport.camera();
 
     ImGui::Checkbox("Grid", &viewport.drawGrid);
@@ -61,9 +66,6 @@ ToolbarAction DrawViewportToolbar(EditorViewport& viewport, float& gridSize,
     if (ImGui::Combo("##ViewMode", &mode, "Perspective\0Top\0Front\0Side\0"))
     {
         camera.setMode(static_cast<EditorViewMode>(mode));
-
-        // Как в TrenchBroom / Hammer: ортографика по умолчанию каркасная, перспектива закрашенная
-        // (0 = Perspective, порядок как в комбо). Строку можно удалить, если режим должен быть независим от проекции.
         viewport.shadeMode = (mode == 0) ? ShadeMode::Shaded : ShadeMode::Wireframe;
     }
 
@@ -82,12 +84,9 @@ ToolbarAction DrawViewportToolbar(EditorViewport& viewport, float& gridSize,
         if (focused) HandleGridSizeKeys(gridSize);
     }
 
-    ImGui::SameLine();
-    ImGui::TextDisabled("RMB: Fly / Pan");
-
     if (simulating || !editing)
     {
-        ImGui::SameLine(ImGui::GetWindowWidth() - 48);
+        ImGui::SameLine(ImGui::GetWindowWidth() - 24 - 6);
 
         if (simulating)
         {

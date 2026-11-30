@@ -61,26 +61,6 @@ void HierarchyPanel::draw()
         ImGui::EndPopup();
     }
     
-    ImGui::SameLine();
-    
-    if (ImGui::Button("Add Prefab"))
-    {
-        char const * filter[2] = { "*.json", "*.prefab" };
-        const auto prefabFolder = ProjectManager::Get().assetsPath() / "prefabs";
-        const char* path = tinyfd_openFileDialog("Load Prefab", prefabFolder.string().c_str(), 2, filter, NULL, 0);
-        
-        if (path != nullptr)
-        {
-            auto entity = SceneSerializer::InstantiatePrefab(activeScene, path);
-            
-            if (entity)
-            {
-                m_selectedEntity = entity;
-                g_EditorManager->setEntity(m_selectedEntity);
-            }
-        }
-    }
-    
     ImGui::Separator();
 
     const std::string documentName = activeScene->m_name;

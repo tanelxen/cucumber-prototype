@@ -114,7 +114,14 @@ void ComponentInspector::Render(Component* component, InspectorPanel* panel)
     
     ImGui::PushID(component);
     const ImGuiStyle& style = ImGui::GetStyle();
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(44, 44, 52, 255));
+    const ImVec4 cardBackground(44.0f / 255.0f, 44.0f / 255.0f,
+                                52.0f / 255.0f, 1.0f);
+    const ImVec4 headerBackground(
+        cardBackground.x + 8.0f / 255.0f,
+        cardBackground.y + 8.0f / 255.0f,
+        cardBackground.z + 8.0f / 255.0f,
+        cardBackground.w);
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, cardBackground);
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, style.FrameRounding);
     ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, style.FrameBorderSize);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, style.FramePadding);
@@ -139,15 +146,16 @@ void ComponentInspector::Render(Component* component, InspectorPanel* panel)
     const char* displayName = it != registry.end()
         ? it->second.displayName.c_str()
         : typeid(*component).name();
-    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, style.Colors[ImGuiCol_Header]);
-    ImGui::PushStyleColor(ImGuiCol_HeaderActive, style.Colors[ImGuiCol_Header]);
+    ImGui::PushStyleColor(ImGuiCol_Header, headerBackground);
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, headerBackground);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, headerBackground);
     const bool isOpen = ImGui::TreeNodeEx(
         "##ComponentHeader",
         ImGuiTreeNodeFlags_DefaultOpen |
         ImGuiTreeNodeFlags_Framed |
         ImGuiTreeNodeFlags_AllowOverlap |
         ImGuiTreeNodeFlags_NoTreePushOnOpen);
-    ImGui::PopStyleColor(2);
+    ImGui::PopStyleColor(3);
 
     ImGui::SameLine();
     ImGui::TextUnformatted(icon);
@@ -205,9 +213,13 @@ void ComponentInspector::Render(Component* component, InspectorPanel* panel)
             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
         if (bodyVisible && !component->isPendingKill && it != registry.end())
         {
+            ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(35, 35, 43, 255));
+            ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, IM_COL32(38, 38, 46, 255));
+            ImGui::PushStyleColor(ImGuiCol_FrameBgActive, IM_COL32(29+12, 29+12, 37+12, 255));
             ImGui::BeginDisabled(!component->enabled);
             it->second.renderFunc(component, panel);
             ImGui::EndDisabled();
+            ImGui::PopStyleColor(3);
             ImGui::Dummy(ImVec2(0.0f, bottomPadding));
         }
         ImGui::EndChild();
@@ -243,6 +255,30 @@ static void DrawPropertyLabel(const char* label)
     ImGui::TextColored(ImVec4(textColor.x * 0.88f, textColor.y * 0.88f,
                               textColor.z * 0.88f, textColor.w),
                        "%s", label);
+}
+
+static void PushComponentDropdownStyle()
+{
+    const ImGuiStyle& style = ImGui::GetStyle();
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, style.Colors[ImGuiCol_FrameBg]);
+    ImGui::PushStyleVar(
+        ImGuiStyleVar_WindowPadding,
+        ImVec2(style.WindowPadding.x, style.WindowPadding.y + 6.0f));
+}
+
+static void PopComponentDropdownStyle()
+{
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+}
+
+static bool DrawComponentCombo(const char* label, int* currentItem,
+                               const char* const items[], int itemCount)
+{
+    PushComponentDropdownStyle();
+    const bool changed = ImGui::Combo(label, currentItem, items, itemCount);
+    PopComponentDropdownStyle();
+    return changed;
 }
 
 static void BeginPropertyRow(const char* label)
@@ -654,7 +690,8 @@ static void DrawCollisionComponent(ColliderComponent* comp)
     int layer = comp->layer;
     
     BeginPropertyRow("Layer");
-    if (ImGui::Combo("##Layer", &layer, items, IM_ARRAYSIZE(items))) comp->layer = layer;
+    if (DrawComponentCombo("##Layer", &layer, items, IM_ARRAYSIZE(items)))
+        comp->layer = layer;
     ImGui::EndTable();
 }
 
@@ -668,7 +705,7 @@ static void DrawRigidbodyComponent(RigidbodyComponent* comp)
     int type = static_cast<int>(comp->bodyType);
     
     BeginPropertyRow("Type");
-    if (ImGui::Combo("##bodyType", &type, typeNames, IM_ARRAYSIZE(typeNames)))
+    if (DrawComponentCombo("##bodyType", &type, typeNames, IM_ARRAYSIZE(typeNames)))
     {
         comp->bodyType = static_cast<PhysicsBodyType>(type);
     }
@@ -784,7 +821,7 @@ static void DrawLightComponent(LightComponent *comp)
 
     int type = static_cast<int>(comp->type);
     BeginPropertyRow("Type");
-    if (ImGui::Combo("##type", &type, lightTypeNames, IM_ARRAYSIZE(lightTypeNames)))
+    if (DrawComponentCombo("##type", &type, lightTypeNames, IM_ARRAYSIZE(lightTypeNames)))
     {
         comp->type = static_cast<LightType>(type);
     }
@@ -796,7 +833,7 @@ static void DrawLightComponent(LightComponent *comp)
     };
     int mode = static_cast<int>(comp->mode);
     BeginPropertyRow("Mode");
-    if (ImGui::Combo("##mode", &mode, lightModeNames, IM_ARRAYSIZE(lightModeNames)))
+    if (DrawComponentCombo("##mode", &mode, lightModeNames, IM_ARRAYSIZE(lightModeNames)))
     {
         comp->mode = static_cast<LightMode>(mode);
     }
@@ -812,9 +849,9 @@ static void DrawLightComponent(LightComponent *comp)
     {
         BeginPropertyRow("Range");
         ImGui::DragFloat("##range", &comp->range, 1.0f, 0.01f, 100000.0f, "%.2f");
-        BeginPropertyRow("Linear Attenuation");
+        BeginPropertyRow("Linear Att.");
         ImGui::DragFloat("##linear", &comp->linear, 0.001f, 0.0f, 1000.0f, "%.4f");
-        BeginPropertyRow("Quadratic Attenuation");
+        BeginPropertyRow("Quadratic Att.");
         ImGui::DragFloat("##quadratic", &comp->quadratic, 0.001f, 0.0f, 1000.0f, "%.4f");
     }
     if (comp->type == LightType::Spot)
@@ -1065,7 +1102,11 @@ void RegisterComponentsUI() {
             const char* title = comp->m_currentClipIndex == -1 ? "<no selected>" : clips[comp->m_currentClipIndex]->name.c_str();
             
             BeginPropertyRow("Sequence");
-            if (ImGui::BeginCombo("##sequenceCombo", title, ImGuiComboFlags_None))
+            PushComponentDropdownStyle();
+            const bool sequenceComboOpen =
+                ImGui::BeginCombo("##sequenceCombo", title, ImGuiComboFlags_None);
+            PopComponentDropdownStyle();
+            if (sequenceComboOpen)
             {
                 for (int i = 0; i < clips.size(); ++i)
                 {
