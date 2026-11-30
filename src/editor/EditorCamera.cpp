@@ -13,8 +13,9 @@
 
 namespace
 {
-    constexpr float kMouseSense = 0.15f;
-    constexpr float kNear = 0.1f;
+    constexpr float kMouseSense = 6.0f;
+    constexpr float kSenseFactor = 0.022f;
+    constexpr float kNear = 1.0f;
     constexpr float kFar = 8192.0f;
     constexpr float kOrthoDepth = 8192.0f; // симметричный диапазон [-d, d] вокруг orthoCenter
 }
@@ -64,10 +65,8 @@ void EditorCamera::updatePerspective(float dt, const Input::State& input)
 {
     if (m_capturing)
     {
-        // NB: умножение смещения мыши на dt оставлено как было, но это зависимость
-        // чувствительности от FPS. Когда будет время — убрать dt и подобрать kMouseSense.
-        yaw   -= input.getMouseOffsetX() * kMouseSense * dt;
-        pitch -= input.getMouseOffsetY() * kMouseSense * dt;
+        yaw -= input.getMouseOffsetX() * kMouseSense * kSenseFactor * 3.14f / 180.0f;
+        pitch -= input.getMouseOffsetY() * kMouseSense * kSenseFactor * 3.14f / 180.0f;
     }
     pitch = std::clamp(pitch, -1.5f, 1.5f);
 

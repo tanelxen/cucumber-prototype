@@ -691,7 +691,13 @@ static void DrawCollisionComponent(ColliderComponent* comp)
     
     BeginPropertyRow("Layer");
     if (DrawComponentCombo("##Layer", &layer, items, IM_ARRAYSIZE(items)))
+    {
         comp->layer = layer;
+    }
+
+    BeginPropertyRow("Trigger");
+    ImGui::Checkbox("##Trigger", &comp->isTrigger);
+
     ImGui::EndTable();
 }
 

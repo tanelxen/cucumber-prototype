@@ -140,39 +140,35 @@ static void RegisterInputEnums(asIScriptEngine* engine)
     r = engine->RegisterEnumValue("KeyCode", "RightAlt", GLFW_KEY_RIGHT_ALT); assert(r >= 0);
     r = engine->RegisterEnumValue("KeyCode", "RightSuper", GLFW_KEY_RIGHT_SUPER); assert(r >= 0);
     
+    /*
     r = engine->RegisterEnum("MouseButton"); assert(r >= 0);
     r = engine->RegisterEnumValue("MouseButton", "Left",   0); assert(r >= 0);
     r = engine->RegisterEnumValue("MouseButton", "Right",  1); assert(r >= 0);
+    */
 }
 
 void RegisterInputSystem(asIScriptEngine* engine)
 {
     int r;
     
-    // Сначала регистрируем enums
     RegisterInputEnums(engine);
     
-    // Открываем пространство имен "Input"
     r = engine->SetDefaultNamespace("Input"); assert(r >= 0);
     
-    // Регистрируем глобальные функции внутри этого пространства имен
     r = engine->RegisterGlobalFunction("bool GetKey(KeyCode key)", asFUNCTION(Input::isKeyPressed), asCALL_CDECL); assert(r >= 0);
     r = engine->RegisterGlobalFunction("bool GetKeyJustPressed(KeyCode key)", asFUNCTION(Input::isKeyJustPressed), asCALL_CDECL); assert(r >= 0);
-    r = engine->RegisterGlobalFunction("bool GetKeyDown(KeyCode key)", asFUNCTION(Input::isKeyClicked), asCALL_CDECL); assert(r >= 0);
     
-    // Регистрация позиции мыши (возвращает Vector3 по значению)
     r = engine->RegisterGlobalFunction("float GetMouseOffsetX()", asFUNCTION(Input::getMouseOffsetX), asCALL_CDECL); assert(r >= 0);
     r = engine->RegisterGlobalFunction("float GetMouseOffsetY()", asFUNCTION(Input::getMouseOffsetY), asCALL_CDECL); assert(r >= 0);
     
     r = engine->RegisterGlobalFunction("bool GetLeftMouseButtonPressed()", asFUNCTION(Input::isLeftMouseButtonPressed), asCALL_CDECL); assert(r >= 0);
     r = engine->RegisterGlobalFunction("bool GetLeftMouseButtonJustPressed()", asFUNCTION(Input::isLeftMouseButtonJustPressed), asCALL_CDECL); assert(r >= 0);
-    r = engine->RegisterGlobalFunction("bool GetLeftMouseButtonClicked()", asFUNCTION(Input::isLeftMouseButtonClicked), asCALL_CDECL); assert(r >= 0);
-    
-    r = engine->RegisterGlobalFunction("bool GetRightMouseButton()", asFUNCTION(Input::isRightMouseButtonPressed), asCALL_CDECL); assert(r >= 0);
+
+    r = engine->RegisterGlobalFunction("bool GetRightMouseButtonPressed()", asFUNCTION(Input::isRightMouseButtonPressed), asCALL_CDECL); assert(r >= 0);
+    r = engine->RegisterGlobalFunction("bool GetRightMouseButtonJustPressed()", asFUNCTION(Input::isRightMouseButtonJustPressed), asCALL_CDECL); assert(r >= 0);
     
     r = engine->RegisterGlobalFunction("void SetCursorEnabled(bool state)", asFUNCTION(Input::setCursorEnabled), asCALL_CDECL); assert(r >= 0);
     
-    // Сбрасываем пространство имен обратно в глобальное, чтобы не сломать регистрацию других систем
     r = engine->SetDefaultNamespace(""); assert(r >= 0);
 }
 

@@ -22,12 +22,6 @@ bool Input::State::isKeyJustPressed(int keyNum) const
     return keys[keyNum] && !previousKeys[keyNum];
 }
 
-bool Input::State::isKeyClicked(int keyNum) const
-{
-    if (keyNum < GLFW_KEY_SPACE || keyNum > GLFW_KEY_LAST) return false;
-    return !keys[keyNum] && previousKeys[keyNum];
-}
-
 bool Input::State::isLeftMouseButtonPressed() const
 {
     return leftMouseButtonPressed;
@@ -43,14 +37,14 @@ bool Input::State::isRightMouseButtonPressed() const
     return rightMouseButtonPressed;
 }
 
-bool Input::State::isLeftMouseButtonClicked() const
+bool Input::State::isRightMouseButtonJustPressed() const
 {
-    return !leftMouseButtonPressed && previousLeftMouseButtonPressed;
+    return rightMouseButtonPressed && !previousRightMouseButtonPressed;
 }
 
-bool Input::State::isRightMouseButtonClicked() const
+bool Input::State::isLeftMouseButtonJustReleased() const
 {
-    return !rightMouseButtonPressed && previousRightMouseButtonPressed;
+    return !leftMouseButtonPressed && previousLeftMouseButtonPressed;
 }
 
 Input::State Input::getState()
@@ -121,11 +115,6 @@ bool Input::isKeyJustPressed(int keyNum)
     return getCurrentState().isKeyJustPressed(keyNum);
 }
 
-bool Input::isKeyClicked(int keyNum)
-{
-    return getCurrentState().isKeyClicked(keyNum);
-}
-
 bool Input::isLeftMouseButtonPressed()
 {
     return getCurrentState().isLeftMouseButtonPressed();
@@ -141,14 +130,9 @@ bool Input::isRightMouseButtonPressed()
     return getCurrentState().isRightMouseButtonPressed();
 }
 
-bool Input::isLeftMouseButtonClicked()
+bool Input::isRightMouseButtonJustPressed()
 {
-    return getCurrentState().isLeftMouseButtonClicked();
-}
-
-bool Input::isRightMouseButtonClicked()
-{
-    return getCurrentState().isRightMouseButtonClicked();
+    return getCurrentState().isRightMouseButtonJustPressed();
 }
 
 float Input::getMouseOffsetX()

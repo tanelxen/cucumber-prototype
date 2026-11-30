@@ -11,7 +11,7 @@
 
 #include <imgui.h>
 
-#include <iterator>
+// #include <iterator>
 
 namespace
 {
@@ -97,7 +97,7 @@ namespace LevelEditInput
         pointer.over     = hoverInput && !pointer.capturing;
         pointer.down     = physicalInput.isLeftMouseButtonPressed();
         pointer.pressed  = physicalInput.isLeftMouseButtonJustPressed();
-        pointer.released = physicalInput.isLeftMouseButtonClicked();
+        pointer.released = physicalInput.isLeftMouseButtonJustReleased();
         pointer.ctrl     = io.KeyCtrl || io.KeySuper;          // Cmd на macOS
         pointer.shift    = io.KeyShift;
         pointer.alt      = io.KeyAlt;

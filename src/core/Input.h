@@ -34,12 +34,11 @@ struct Input
 
         bool isKeyPressed(int keyNum) const;
         bool isKeyJustPressed(int keyNum) const;
-        bool isKeyClicked(int keyNum) const;
         bool isLeftMouseButtonPressed() const;
         bool isLeftMouseButtonJustPressed() const;
+        bool isLeftMouseButtonJustReleased() const;
         bool isRightMouseButtonPressed() const;
-        bool isLeftMouseButtonClicked() const;
-        bool isRightMouseButtonClicked() const;
+        bool isRightMouseButtonJustPressed() const;
         float getMouseOffsetX() const { return mouseOffsetX; }
         float getMouseOffsetY() const { return mouseOffsetY; }
         float getMousePositionX() const { return mouseX; }
@@ -52,15 +51,12 @@ struct Input
 
     static bool isKeyPressed(int keyNum);
     static bool isKeyJustPressed(int keyNum);
-    static bool isKeyClicked(int keyNum);
     
     static bool isLeftMouseButtonPressed();
     static bool isLeftMouseButtonJustPressed();
     static bool isRightMouseButtonPressed();
-    
-    static bool isLeftMouseButtonClicked();
-    static bool isRightMouseButtonClicked();
-    
+    static bool isRightMouseButtonJustPressed();
+
     static float getMouseOffsetX();
     static float getMouseOffsetY();
     
