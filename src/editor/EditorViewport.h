@@ -51,7 +51,7 @@ public:
     void produceEditorView(std::vector<ViewDesc>& out, const EditorViewContext& context = {});
 
     bool drawGrid = true;
-    bool drawGizmos = false;
+    bool drawGizmos = true;
     bool drawSkybox = true;
     bool drawEditOverlay = false;
     

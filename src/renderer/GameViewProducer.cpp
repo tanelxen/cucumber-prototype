@@ -81,6 +81,7 @@ bool ProduceGameViews(const CameraManager& cameras, const GameViewParams& params
         v.order = offscreen ? (-1000 + offscreenOrder++) : mainOrder++;
 
         v.flags = 0;
+        if (!cam->m_isOverlay)                                v.flags |= ViewFlag::Effects;
         if (params.drawSkybox)                                v.flags |= ViewFlag::Sky;
         if (!offscreen && i == lastMain && params.drawGameUI) v.flags |= ViewFlag::GameUI;
 

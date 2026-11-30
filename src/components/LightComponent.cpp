@@ -7,6 +7,9 @@
 
 #include "LightComponent.h"
 
+#include "scene/Entity.h"
+#include "renderer/GizmoRender.h"
+
 void LightComponent::save(nlohmann::json& j) const
 {
     j["type"] = (int)type;
@@ -38,4 +41,20 @@ void LightComponent::load(const nlohmann::json& j)
     if(j.contains("range")) range = j.at("range");
     if(j.contains("spotAngle")) spotAngle = j.at("spotAngle");
     if(j.contains("castShadows")) castShadows = j.at("castShadows");
+}
+
+void LightComponent::gizmo()
+{
+    if (!owner->m_isActive) return;
+    
+    const GizmoIcon icon = type == LightType::Directional ? GizmoIcon::Sun
+    : type == LightType::Spot        ? GizmoIcon::Spot
+    : GizmoIcon::Light;
+    
+    // Оттенок без яркости: тёмный свет не должен давать невидимую иконку
+    glm::vec3 tint = color;
+    const float peak = std::max({ tint.x, tint.y, tint.z });
+    tint = peak > 1e-4f ? tint / peak : glm::vec3(1.0f);
+    
+    GizmoRender::Get().DrawIcon3D(icon, owner->getTransform().getWorldPosition(), glm::vec4(tint, enabled ? 1.0f : 0.4f));
 }

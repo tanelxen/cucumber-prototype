@@ -6,6 +6,8 @@
 //
 
 #include "GizmoRender.h"
+#include "SpriteRenderer.h"
+
 #include <glad/glad.h>
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/gtc/constants.hpp>
@@ -68,6 +70,69 @@ const char* texFS = R"(
         if(alpha < 0.1) discard;
         
         FragColor = vec4(vColor.rgb * texElement.rgb, vColor.a * alpha);
+    }
+)";
+
+const char* iconVS = R"(
+    #version 410 core
+    layout (location = 0) in vec3  iPos;
+    layout (location = 1) in float iScale;
+    layout (location = 2) in vec4  iColor;
+
+    uniform mat4  uView;
+    uniform mat4  uProj;
+    uniform vec2  uViewportPx;    // физические пиксели цели
+    uniform float uPixelScale;    // физических пикселей на логический (retina)
+    uniform bool  uOrtho;
+    uniform float uBaseSizePx, uRefDistance, uFalloff, uMinSizePx, uMaxSizePx, uDepthBias;
+
+    out vec2 vUV;
+    out vec4 vColor;
+
+    void main()
+    {
+        vec4 viewPos = uView * vec4(iPos, 1.0);
+        vec4 clip = uProj * viewPos;
+
+        // за камерой / перед ближней плоскостью
+        if (clip.w <= 1e-4 || clip.z < -clip.w)
+        {
+            gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+            vUV = vec2(0.0); vColor = vec4(0.0);
+            return;
+        }
+
+        float k = uOrtho ? 1.0 : pow(uRefDistance / clip.w, uFalloff);
+        float sizePx = clamp(uBaseSizePx * k, uMinSizePx, uMaxSizePx) * iScale * uPixelScale;
+
+        vec2 corner = vec2((gl_VertexID & 1) == 1 ? 1.0 : -1.0, (gl_VertexID & 2) == 2 ? 1.0 : -1.0);
+
+        // Глубина берётся из точки, сдвинутой к камере: иконка света на потолке не тонет в потолке.
+        // Сдвиг ограничен половиной расстояния, чтобы не уйти за камеру.
+        float bias = min(uDepthBias, -viewPos.z * 0.5);
+        vec4 biased = uProj * vec4(viewPos.xyz + vec3(0.0, 0.0, bias), 1.0);
+        float z = biased.z / biased.w * clip.w;
+
+        // Квад строится в экранном пространстве: он всегда смотрит в камеру, любой крен вида учтён
+        gl_Position = vec4(clip.xy + corner * sizePx / uViewportPx * clip.w, z, clip.w);
+        vUV = vec2(corner.x * 0.5 + 0.5, 0.5 - corner.y * 0.5);   // верх экрана = первая строка картинки
+        vColor = iColor;
+    }
+)";
+
+const char* iconFS = R"(
+    #version 410 core
+    in vec2 vUV;
+    in vec4 vColor;
+    uniform sampler2D uIcon;
+    uniform float uAlphaScale;
+    out vec4 FragColor;
+    void main()
+    {
+        vec4 t = texture(uIcon, vUV);
+        float a = t.a * vColor.a * uAlphaScale;
+        if (a < 0.01) discard;
+        FragColor = vec4(t.rgb * vColor.rgb, a);
     }
 )";
 
@@ -196,12 +261,50 @@ void GizmoRender::Initialize()
     glEnableVertexAttribArray(2);
     glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(TextureVertex), (void*)offsetof(TextureVertex, color));
     
+    // 3. Иконки: инстансный квад без вершинного буфера (углы из gl_VertexID)
+    glGenVertexArrays(1, &m_IconVAO);
+    glGenBuffers(1, &m_IconVBO);
+    glBindVertexArray(m_IconVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, m_IconVBO);
+    m_IconCapacity = 256;
+    glBufferData(GL_ARRAY_BUFFER, m_IconCapacity * sizeof(IconInstance), nullptr, GL_DYNAMIC_DRAW);
+    
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(IconInstance), (void*)offsetof(IconInstance, position));
+    glVertexAttribDivisor(0, 1);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, sizeof(IconInstance), (void*)offsetof(IconInstance, scale));
+    glVertexAttribDivisor(1, 1);
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(IconInstance), (void*)offsetof(IconInstance, color));
+    glVertexAttribDivisor(2, 1);
+    glBindVertexArray(0);
+    
+    LoadIcons();
+    
     glBindVertexArray(0);
     
     // 3. Генерация Встроенного Атласа (Шрифт + Процедурная Иконка)
     GenerateAtlas("resources/fonts/Ruda/Ruda-Medium.ttf");
     
     g_grid.init();
+}
+
+void GizmoRender::LoadIcons()
+{
+    // SpriteRenderer::PreloadEngineTexture нужен только GL-контекст (SpriteRenderer::Init() не требуется),
+    // текстуры sRGB и с мипами, а при уменьшении иконок это важно. Владелец текстур — SpriteRenderer.
+    static const char* kFiles[kIconCount] = {
+        "gizmo/point_light.png",
+        "gizmo/spot_light.png",
+        "gizmo/dir_light.png",
+        "gizmo/camera.png",
+    };
+    
+    for (size_t i = 0; i < kIconCount; ++i)
+    {
+        m_IconTextures[i] = SpriteRenderer::PreloadEngineTexture(kFiles[i]);
+    }
 }
 
 void GizmoRender::GenerateAtlas(const std::string& fontPath)
@@ -347,14 +450,38 @@ void GizmoRender::CompileShaders()
     glAttachShader(m_TexShader, tvs); glAttachShader(m_TexShader, tfs);
     glLinkProgram(m_TexShader);
     glDeleteShader(tvs); glDeleteShader(tfs);
+    
+    // Сборка шейдера иконок
+    GLuint ivs = compile(GL_VERTEX_SHADER, iconVS);
+    GLuint ifs = compile(GL_FRAGMENT_SHADER, iconFS);
+    m_IconShader = glCreateProgram();
+    glAttachShader(m_IconShader, ivs); glAttachShader(m_IconShader, ifs);
+    glLinkProgram(m_IconShader);
+    glDeleteShader(ivs); glDeleteShader(ifs);
+    
+    
+    GLint ok = 0;
+    glGetProgramiv(m_IconShader, GL_LINK_STATUS, &ok);
+    if (!ok)
+    {
+        char log[1024];
+        glGetProgramInfoLog(m_IconShader, sizeof(log), nullptr, log);
+        std::cerr << "[GizmoRender] Program link error: " << log << std::endl;
+    }
 }
 
-void GizmoRender::Clear() {
+void GizmoRender::Clear()
+{
     m_LineVertexCount = 0;
     m_TexVertexCount = 0;
+    
+    for (auto& v : m_IconInstances)
+    {
+        v.clear();
+    }
 }
 
-void GizmoRender::Flush(const glm::mat4& viewMatrix, const glm::mat4& projectionMatrix)
+void GizmoRender::Flush(const glm::mat4& viewMatrix, const glm::mat4& projectionMatrix, const glm::ivec2& logicalSize)
 {
     glm::mat4 viewProj = projectionMatrix * viewMatrix;
     
@@ -372,7 +499,7 @@ void GizmoRender::Flush(const glm::mat4& viewMatrix, const glm::mat4& projection
         glBufferSubData(GL_ARRAY_BUFFER, 0, m_LineVertexCount * sizeof(LineVertex), m_LineBuffer.data());glDrawArrays(GL_LINES, 0, m_LineVertexCount);
     }
     
-    // --- Рендеринг ТЕКСТА И ИКОНОК ---
+    // --- Рендеринг ТЕКСТА ---
     if (m_TexVertexCount > 0)
     {
         glUseProgram(m_TexShader);
@@ -388,6 +515,9 @@ void GizmoRender::Flush(const glm::mat4& viewMatrix, const glm::mat4& projection
         glDrawArrays(GL_TRIANGLES, 0, m_TexVertexCount);
         glDisable(GL_BLEND);
     }
+    
+    // --- Рендеринг ИКОНОК ---
+    DrawIcons(viewMatrix, projectionMatrix, logicalSize);
     
     glBindVertexArray(0);
     glUseProgram(0);
@@ -530,28 +660,76 @@ void GizmoRender::DrawCamera(const glm::mat4& modelMatrix, float width, float he
 }
 
 // --- ФУНКЦИИ РИСОВАНИЯ БИЛЛБОРДОВ (ИКОНКИ И ТЕКСТ) ---
-void GizmoRender::DrawIcon3D(const glm::vec3& worldPos, const glm::vec2& scale, const glm::vec4& color)
+void GizmoRender::DrawIcon3D(GizmoIcon icon, const glm::vec3& worldPos, const glm::vec4& color, float scale)
 {
-    if (m_TexVertexCount + 6 > MAX_TEXT_VERTICES) return;
+    m_IconInstances[static_cast<size_t>(icon)].push_back({ worldPos, scale, color });
+}
+
+void GizmoRender::DrawIcons(const glm::mat4& view, const glm::mat4& proj, const glm::ivec2& logicalSize)
+{
+    bool any = false;
+    for (const auto& v : m_IconInstances) any |= !v.empty();
+    if (!any || m_IconShader == 0) return;
     
-    // Считаем 4 угла квада, ориентированного на камеру
-    float halfW = scale.x * 0.5f;
-    float halfH = scale.y * 0.5f;
-    glm::vec3 p0 = worldPos - m_CamRight * halfW - m_CamUp * halfH;
-    glm::vec3 p1 = worldPos + m_CamRight * halfW - m_CamUp * halfH;
-    glm::vec3 p2 = worldPos + m_CamRight * halfW + m_CamUp * halfH;
-    glm::vec3 p3 = worldPos - m_CamRight * halfW + m_CamUp * halfH;
+    GLint vp[4];
+    glGetIntegerv(GL_VIEWPORT, vp);
+    const float pixelScale = vp[2] > 0 ? float(vp[2]) / float(std::max(1, logicalSize.x)) : 1.0f;
     
-    // Треугольник 1
-    m_TexBuffer[m_TexVertexCount++] = { p0, {m_IconUVMin.x, m_IconUVMax.y}, color };
-    m_TexBuffer[m_TexVertexCount++] = { p1, {m_IconUVMax.x, m_IconUVMax.y}, color };
-    m_TexBuffer[m_TexVertexCount++] = { p2, {m_IconUVMax.x, m_IconUVMin.y}, color };
+    const IconStyle& s = m_IconStyle;
+    glUseProgram(m_IconShader);
+    auto loc = [&](const char* n) { return glGetUniformLocation(m_IconShader, n); };
+    glUniformMatrix4fv(loc("uView"), 1, GL_FALSE, glm::value_ptr(view));
+    glUniformMatrix4fv(loc("uProj"), 1, GL_FALSE, glm::value_ptr(proj));
+    glUniform2f(loc("uViewportPx"), float(vp[2]), float(vp[3]));
+    glUniform1f(loc("uPixelScale"), pixelScale);
+    glUniform1i(loc("uOrtho"), proj[3][3] > 0.5f);   // у ортографической проекции proj[3][3] == 1
+    glUniform1f(loc("uBaseSizePx"), s.baseSizePx);
+    glUniform1f(loc("uRefDistance"), s.referenceDistance);
+    glUniform1f(loc("uFalloff"), s.falloff);
+    glUniform1f(loc("uMinSizePx"), s.minSizePx);
+    glUniform1f(loc("uMaxSizePx"), s.maxSizePx);
+    glUniform1f(loc("uDepthBias"), s.depthBias);
+    glUniform1i(loc("uIcon"), 0);
+    const GLint alphaLoc = loc("uAlphaScale");
     
-    // Треугольник 2
-    m_TexBuffer[m_TexVertexCount++] = { p0, {m_IconUVMin.x, m_IconUVMax.y}, color };
-    m_TexBuffer[m_TexVertexCount++] = { p2, {m_IconUVMax.x, m_IconUVMin.y}, color };
-    m_TexBuffer[m_TexVertexCount++] = { p3, {m_IconUVMin.x, m_IconUVMin.y}, color };
+    glDisable(GL_CULL_FACE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    glActiveTexture(GL_TEXTURE0);
+    glBindVertexArray(m_IconVAO);
     
+    for (size_t i = 0; i < kIconCount; ++i)
+    {
+        const auto& instances = m_IconInstances[i];
+        if (instances.empty() || m_IconTextures[i] == 0) continue;
+        
+        glBindBuffer(GL_ARRAY_BUFFER, m_IconVBO);
+        if (instances.size() > m_IconCapacity)
+        {
+            m_IconCapacity = instances.size() * 2;
+            glBufferData(GL_ARRAY_BUFFER, m_IconCapacity * sizeof(IconInstance), nullptr, GL_DYNAMIC_DRAW);
+        }
+        glBufferSubData(GL_ARRAY_BUFFER, 0, instances.size() * sizeof(IconInstance), instances.data());
+        glBindTexture(GL_TEXTURE_2D, m_IconTextures[i]);
+        
+        const GLsizei n = static_cast<GLsizei>(instances.size());
+        
+        if (s.occludedAlpha > 0.0f)   // скрытая за геометрией часть: приглушённо
+        {
+            glDepthFunc(GL_GREATER);
+            glUniform1f(alphaLoc, s.occludedAlpha);
+            glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, n);
+        }
+        glDepthFunc(GL_LESS);
+        glUniform1f(alphaLoc, 1.0f);
+        glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, n);
+    }
+    
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+    glBindVertexArray(0);
 }
 
 void GizmoRender::DrawText3D(const glm::vec3& worldPos, const std::string& text, float scale, const glm::vec4& color)

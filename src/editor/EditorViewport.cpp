@@ -36,7 +36,7 @@ void EditorViewport::produceEditorView(std::vector<ViewDesc>& out, const EditorV
     v.clear = ClearMode::ColorDepth;
     v.order = 0;
 
-    v.flags = ViewFlag::GameUI; // как и раньше: GameUI рисуется и в редакторском виде
+    v.flags = ViewFlag::GameUI | ViewFlag::Effects;
     if (drawSkybox)    v.flags |= ViewFlag::Sky;
     if (drawGrid)      v.flags |= ViewFlag::Grid;
     if (drawGizmos)    v.flags |= ViewFlag::Debug;

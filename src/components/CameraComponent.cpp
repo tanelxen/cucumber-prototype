@@ -21,7 +21,9 @@ void CameraComponent::gizmo()
     const glm::mat4& worldMatrix = owner->getTransform().getWorldMatrix();
     glm::vec3 worldPos = glm::vec3(worldMatrix[3]);
     
-    GizmoRender::Get().DrawCamera(worldMatrix, 32.f, 32.f, {0, 1, 0, 1});
+//    GizmoRender::Get().DrawCamera(worldMatrix, 32.f, 32.f, {0, 1, 0, 1});
+    
+    GizmoRender::Get().DrawIcon3D(GizmoIcon::Camera, worldPos, {1.0f, 1.0f, 1.0f, enabled ? 1.0f : 0.4f});
 }
 
 void CameraComponent::save(nlohmann::json& j) const

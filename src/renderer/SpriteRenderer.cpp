@@ -115,6 +115,8 @@ namespace SpriteRenderer {
     
     static std::unique_ptr<ShaderVariant> s_shader = nullptr;
     
+    static size_t s_instanceCapacity = 1024;
+    
     // Вспомогательная функция поиска/создания батча с учетом текстуры и блендинга
     Batch& GetOrCreateBatch(int textureId, BlendMode blendMode)
     {
@@ -171,7 +173,7 @@ namespace SpriteRenderer {
         glGenBuffers(1, &s_instanceVBO);
         glBindBuffer(GL_ARRAY_BUFFER, s_instanceVBO);
         // Выделяем память с запасом (например, под 1000 биллбордов одновременно), данные будем перезаписывать
-        glBufferData(GL_ARRAY_BUFFER, 1000 * sizeof(BillboardInstance), nullptr, GL_DYNAMIC_DRAW);
+        glBufferData(GL_ARRAY_BUFFER, s_instanceCapacity * sizeof(BillboardInstance), nullptr, GL_DYNAMIC_DRAW);
         
         // Атрибут 2: Мировая позиция инстанса (vec3)
         glEnableVertexAttribArray(2);
@@ -297,7 +299,8 @@ void SpriteRenderer::Flush(glm::mat4 view, glm::mat4 projection)
     
     glBindVertexArray(s_quadVAO);
     
-    for (auto& batch : s_batches) {
+    for (auto& batch : s_batches)
+    {
         if (batch.instances.empty()) continue;
         
         // ДИНАМИЧЕСКИЙ БЛЕНДИНГ
@@ -311,10 +314,14 @@ void SpriteRenderer::Flush(glm::mat4 view, glm::mat4 projection)
         glBindTexture(GL_TEXTURE_2D, batch.textureId);
         
         glBindBuffer(GL_ARRAY_BUFFER, s_instanceVBO);
+        if (batch.instances.size() > s_instanceCapacity)
+        {
+            s_instanceCapacity = batch.instances.size() * 2;
+            glBufferData(GL_ARRAY_BUFFER, s_instanceCapacity * sizeof(BillboardInstance), nullptr, GL_DYNAMIC_DRAW);
+        }
         glBufferSubData(GL_ARRAY_BUFFER, 0, batch.instances.size() * sizeof(BillboardInstance), batch.instances.data());
-        
         glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0, static_cast<GLsizei>(batch.instances.size()));
-        batch.instances.clear();
+//        batch.instances.clear();
     }
     
     glDepthMask(GL_TRUE);
@@ -323,5 +330,8 @@ void SpriteRenderer::Flush(glm::mat4 view, glm::mat4 projection)
 
 void SpriteRenderer::Clear()
 {
-    s_batches.clear();
+    for (auto& batch : s_batches)
+    {
+        batch.instances.clear();
+    }
 }

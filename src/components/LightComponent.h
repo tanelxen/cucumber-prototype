@@ -32,4 +32,6 @@ struct LightComponent : public Component
     
     void save(nlohmann::json& j) const override;
     void load(const nlohmann::json& j) override;
+    
+    void gizmo() override;
 };

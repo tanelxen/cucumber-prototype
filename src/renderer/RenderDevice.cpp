@@ -447,8 +447,11 @@ namespace RenderDevice {
         GLState::depthMask(true);
         
         // ---- Сопутствующие системы (мимо GLState) ----
-        SpriteRenderer::Flush(desc.camera.view, desc.camera.proj);
-        DecalManager::Flush(desc.camera.view, desc.camera.proj);
+        if (desc.flags & ViewFlag::Effects)
+        {
+            SpriteRenderer::Flush(desc.camera.view, desc.camera.proj);
+            DecalManager::Flush(desc.camera.view, desc.camera.proj);
+        }
         
         if (desc.overlayLines != 0)
         {
@@ -457,7 +460,7 @@ namespace RenderDevice {
         
         if (desc.flags & ViewFlag::Debug)
         {
-            GizmoRender::Get().Flush(desc.camera.view, desc.camera.proj);
+            GizmoRender::Get().Flush(desc.camera.view, desc.camera.proj, desc.size);
         }
         
         if (desc.flags & ViewFlag::EditOverlay)
