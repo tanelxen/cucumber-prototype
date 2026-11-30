@@ -7,30 +7,19 @@
 
 #include "AnimatorComponent.h"
 #include "assets/Skeleton.h"
+#include "scene/Entity.h"
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 
 #include <iostream>
+#include <utility>
 
 AnimatorComponent::AnimatorComponent() : Component(Flags::RequiresUpdate)
 {
-    
 }
 
-AnimatorComponent::~AnimatorComponent()
-{
-    // ВАЖНО: Освобождаем функцию, если компонент удаляется
-    if (m_onClipFinishedCallback) {
-        m_onClipFinishedCallback->Release();
-    }
-    
-    for (auto& pair : m_customNotifies) {
-        for (auto& notify : pair.second) {
-            if (notify.callback) notify.callback->Release();
-        }
-    }
-}
+AnimatorComponent::~AnimatorComponent() = default;
 
 void AnimatorComponent::setSkeleton(std::shared_ptr<Skeleton> skeleton)
 {
@@ -186,31 +175,7 @@ void AnimatorComponent::update(float dt)
             
             // ВЫЗОВ КОЛЛБЭКА
             if (m_onClipFinishedCallback)
-            {
-                asIScriptEngine* engine = m_onClipFinishedCallback->GetEngine();
-                
-                // Получаем активный контекст скрипта (или запрашиваем новый, если его нет) [1]
-                asIScriptContext* ctx = asGetActiveContext();
-                bool isNested = true;
-                if (!ctx) {
-                    ctx = engine->RequestContext();
-                    isNested = false;
-                }
-                
-                // Подготавливаем и выполняем вызов функции
-                ctx->Prepare(m_onClipFinishedCallback);
-                ctx->SetArgAddress(0, &finishedClipName); // Передаем строку как первый аргумент [1]
-                
-                int r = ctx->Execute();
-                if (r != asEXECUTION_FINISHED) {
-                    std::cerr << "[Animator] Ошибка выполнения коллбэка в скрипте!" << std::endl;
-                }
-                
-                // Если контекст брали из пула — возвращаем его
-                if (!isNested) {
-                    engine->ReturnContext(ctx);
-                }
-            }
+                m_onClipFinishedCallback(finishedClipName);
         }
         else
         {
@@ -228,20 +193,8 @@ void AnimatorComponent::update(float dt)
             ev.hasFired = true;
             
             // Вызываем скриптовый коллбэк
-            if (onAnimEvent)
-            {
-                asIScriptEngine* engine = onAnimEvent->GetEngine();
-                asIScriptContext* ctx = asGetActiveContext();
-                bool isNested = true;
-                if (!ctx) { ctx = engine->RequestContext(); isNested = false; }
-                
-                ctx->Prepare(onAnimEvent);
-                ctx->SetArgObject(0, &ev.name);
-                ctx->SetArgObject(1, &ev.paramString);
-                ctx->Execute();
-                
-                if (!isNested) engine->ReturnContext(ctx);
-            }
+            if (m_onAnimEvent)
+                m_onAnimEvent(ev.name, ev.paramString);
         }
     }
     
@@ -256,18 +209,7 @@ void AnimatorComponent::update(float dt)
                 notify.hasFired = true;
                 
                 if (notify.callback)
-                {
-                    asIScriptEngine* engine = notify.callback->GetEngine();
-                    asIScriptContext* ctx = asGetActiveContext();
-                    bool isNested = true;
-                    if (!ctx) { ctx = engine->RequestContext(); isNested = false; }
-                    
-                    ctx->Prepare(notify.callback);
-                    // Функция вызывается без аргументов (или можно передать float time, если нужно)
-                    ctx->Execute();
-                    
-                    if (!isNested) engine->ReturnContext(ctx);
-                }
+                    notify.callback();
             }
         }
     }
@@ -384,7 +326,7 @@ void AnimatorComponent::resetEvents(AnimationClip* clip)
     }
 }
 
-void AnimatorComponent::addNotify(const std::string& clipName, float time, asIScriptFunction* callback)
+void AnimatorComponent::addNotify(const std::string& clipName, float time, std::function<void()> callback)
 {
     int clipIdx = findClipIndex(clipName);
     if (clipIdx == -1) {
@@ -392,16 +334,20 @@ void AnimatorComponent::addNotify(const std::string& clipName, float time, asISc
         return;
     }
     
-    if (callback) {
-        callback->AddRef(); // Защищаем от сборщика мусора AngelScript
-        
-        AnimationNotify notify;
-        notify.time = time;
-        notify.callback = callback;
-        notify.hasFired = false;
-        
-        m_customNotifies[clipIdx].push_back(notify);
-    }
+    if (callback)
+        m_customNotifies[clipIdx].emplace_back(time, std::move(callback));
+}
+
+void AnimatorComponent::setOnClipFinishedCallback(
+    std::function<void(const std::string&)> callback)
+{
+    m_onClipFinishedCallback = std::move(callback);
+}
+
+void AnimatorComponent::setOnAnimEvent(
+    std::function<void(const std::string&, const std::string&)> callback)
+{
+    m_onAnimEvent = std::move(callback);
 }
 
 void AnimatorComponent::clearNotifies(const std::string& clipName)

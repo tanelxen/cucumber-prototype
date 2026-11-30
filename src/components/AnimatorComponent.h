@@ -7,24 +7,24 @@
 
 #pragma once
 
+#include "Component.h"
 #include "assets/Animation.h"
-#include "scene/Entity.h"
 
 #include <glm/gtc/quaternion.hpp>
+#include <functional>
 #include <memory>
-
-#include <angelscript.h> // Нужен доступ к типам AngelScript
+#include <utility>
 
 class Skeleton;
 
-class asIScriptFunction;
-
-// Событие которое мы млжем добавить из скриптов
 struct AnimationNotify
 {
-    float time;                       // Время триггера (например, 0.44f)
-    asIScriptFunction* callback = nullptr; // Какую функцию скрипта вызвать
-    bool hasFired = false;            // Флаг-предохранитель
+    AnimationNotify(float time, std::function<void()> callback)
+        : time(time), callback(std::move(callback)) {}
+
+    float time;
+    std::function<void()> callback;
+    bool hasFired = false;
 };
 
 class AnimatorComponent: public Component
@@ -52,7 +52,9 @@ public:
 //    glm::vec3 getBoneWorldPosition(const std::string& boneName) const;
     
     // МЕТОД ДЛЯ СКРИПТА (Аналог Unreal #exec MESH NOTIFY)
-    void addNotify(const std::string& clipName, float time, asIScriptFunction* callback);
+    void addNotify(const std::string& clipName, float time, std::function<void()> callback);
+    void setOnClipFinishedCallback(std::function<void(const std::string&)> callback);
+    void setOnAnimEvent(std::function<void(const std::string&, const std::string&)> callback);
     
     // Очистить все нотифаи для конкретного клипа (если нужно сбросить в рантайме)
     void clearNotifies(const std::string& clipName);
@@ -127,12 +129,10 @@ private:
     std::vector<glm::quat> m_rotations;
     std::vector<glm::vec3> m_scales;
     
-public:
-    // Храним указатель на скриптовую функцию-коллбэк
-    asIScriptFunction* m_onClipFinishedCallback = nullptr;
-    asIScriptFunction* onAnimEvent = nullptr;
-    
 private:
+    std::function<void(const std::string&)> m_onClipFinishedCallback;
+    std::function<void(const std::string&, const std::string&)> m_onAnimEvent;
+
     // Будем сбрасывать флаги событий при каждом запуске анимации
     void resetEvents(AnimationClip* clip);
     

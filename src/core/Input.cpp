@@ -12,19 +12,19 @@
 
 bool Input::State::isKeyPressed(int keyNum) const
 {
-    if (keyNum < 0 || keyNum >= 256) return false;
+    if (keyNum < GLFW_KEY_SPACE || keyNum > GLFW_KEY_LAST) return false;
     return keys[keyNum];
 }
 
 bool Input::State::isKeyJustPressed(int keyNum) const
 {
-    if (keyNum < 0 || keyNum >= 256) return false;
+    if (keyNum < GLFW_KEY_SPACE || keyNum > GLFW_KEY_LAST) return false;
     return keys[keyNum] && !previousKeys[keyNum];
 }
 
 bool Input::State::isKeyClicked(int keyNum) const
 {
-    if (keyNum < 0 || keyNum >= 256) return false;
+    if (keyNum < GLFW_KEY_SPACE || keyNum > GLFW_KEY_LAST) return false;
     return !keys[keyNum] && previousKeys[keyNum];
 }
 
@@ -94,7 +94,7 @@ void Input::update(GLFWwindow* defaultWindow)
         nextState.mouseOffsetX = nextState.mouseX - input.m_physicalState.mouseX;
         nextState.mouseOffsetY = nextState.mouseY - input.m_physicalState.mouseY;
 
-        for (int i = 32; i < 256; ++i)
+        for (int i = GLFW_KEY_SPACE; i <= GLFW_KEY_LAST; ++i)
         {
             nextState.keys[i] = glfwGetKey(defaultWindow, i) > GLFW_RELEASE;
             nextState.previousKeys[i] = input.m_physicalState.keys[i];

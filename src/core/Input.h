@@ -17,10 +17,12 @@ struct GLFWwindow;
 
 struct Input
 {
+    static constexpr int KeyCapacity = 512;
+
     struct State
     {
-        bool keys[256] = {};
-        bool previousKeys[256] = {};
+        bool keys[KeyCapacity] = {};
+        bool previousKeys[KeyCapacity] = {};
         bool leftMouseButtonPressed = false;
         bool previousLeftMouseButtonPressed = false;
         bool rightMouseButtonPressed = false;

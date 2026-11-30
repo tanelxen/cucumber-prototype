@@ -237,6 +237,13 @@ set(SRC_SCRIPTING
     src/scripting/ScriptEngine.cpp
     src/scripting/ScriptEngine.h
     src/scripting/AngelScriptBackend.cpp
+    src/scripting/AngelScriptBindings.h
+    src/scripting/AngelScriptMathBindings.cpp
+    src/scripting/AngelScriptComponentBindings.cpp
+    src/scripting/AngelScriptSceneBindings.cpp
+    src/scripting/AngelScriptInputBindings.cpp
+    src/scripting/AngelScriptRenderingBindings.cpp
+    src/scripting/AngelScriptPhysicsBindings.cpp
     src/scripting/AngelScriptRuntime.cpp
     src/scripting/AngelScriptRuntime.h
     src/scripting/ScriptRuntime.h
