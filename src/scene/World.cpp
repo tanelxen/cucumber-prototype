@@ -48,31 +48,33 @@ void WorldScene::update(float dt)
 {
     if (m_isSimulationMode)
     {
-        // 1. Шагаем физику Jolt
+        for (auto *component : m_globalUpdatables)
+        {
+            if (component->owner->m_isActive && component->enabled)
+            {
+                component->update(dt);
+            }
+        }
+
+        for (auto &entity : m_entities)
+        {
+            auto *rb = entity->getComponent<RigidbodyComponent>();
+
+            if (rb && rb->enabled && rb->bodyType == PhysicsBodyType::Kinematic)
+            {
+                rb->SyncTransformToPhysics(dt);
+            }
+        }
+
         PhysicsSystem::Get().Update(dt);
         
-        // 2. Итерируемся по всем сущностям, у которых есть RigidbodyComponent,
-        // и забираем новые позиции динамических объектов.
         for (auto& entity : m_entities)
         {
             auto* rb = entity->getComponent<RigidbodyComponent>();
-            if (rb && rb->enabled) {
+
+            if (rb && rb->enabled && rb->bodyType == PhysicsBodyType::Dynamic)
+            {
                 rb->SyncPhysicsToTransform();
-            }
-        }
-        
-//        // 2. Извлекаем результаты симуляции Jolt обратно в наши Transform компоненты
-//        for (auto* component : m_globalColliders) {
-//            if (component && component->enabled && !component->isTrigger) {
-//                component->SyncPhysicsToTransform();
-//            }
-//        }
-        
-        // 3. Стандартное обновление скриптов/компонентов
-        for (auto* component : m_globalUpdatables)
-        {
-            if (component->owner->m_isActive && component->enabled) {
-                component->update(dt);
             }
         }
     }
