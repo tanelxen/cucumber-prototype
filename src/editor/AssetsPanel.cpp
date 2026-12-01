@@ -383,7 +383,7 @@ void AssetsPanel::processDirectory(const std::filesystem::path& absolutePath, st
         std::string filename = path.filename().string();
         
         // 1. Универсальная проверка для macOS/Linux (и файлов вроде .git / .DS_Store на Windows)
-        if (filename.empty() || filename[0] == '.') continue;
+        if (filename.empty() || filename[0] == '.' || filename == "as.predefined") continue;
         
         // 2. Специфическая проверка для скрытых файлов Windows (атрибут hidden)
 #if defined(_WIN32)
@@ -722,20 +722,20 @@ void AssetsPanel::renderGridItems()
                 refresh();
             }
             
-            if (ImGui::MenuItem("Text File"))
-            {
-                std::ofstream(m_rootPath / m_currentDirectory->filePath / "NewFile.txt");
-                refresh();
-            }
+            // if (ImGui::MenuItem("Text File"))
+            // {
+            //     std::ofstream(m_rootPath / m_currentDirectory->filePath / "NewFile.txt");
+            //     refresh();
+            // }
 
-            const auto scriptsRelativePath =
-                ProjectManager::Get().scriptsPath().lexically_relative(m_rootPath).lexically_normal();
+            const auto scriptsRelativePath = ProjectManager::Get().scriptsPath().lexically_relative(m_rootPath).lexically_normal();
             const auto currentRelativePath = m_currentDirectory
                 ? m_currentDirectory->filePath.lexically_normal()
                 : std::filesystem::path{};
             const bool isInScriptsDirectory = ProjectManager::Get().hasOpenProject() &&
                 !scriptsRelativePath.empty() && !scriptsRelativePath.is_absolute() &&
                 IsPathWithin(currentRelativePath, scriptsRelativePath);
+
             if (isInScriptsDirectory && ImGui::MenuItem("Script"))
             {
                 std::memset(m_scriptClassNameBuffer, 0, sizeof(m_scriptClassNameBuffer));
@@ -1031,10 +1031,16 @@ void AssetsPanel::renderCreateScriptDialog()
         m_openCreateScriptPopup = false;
     }
 
-    ImGui::SetNextWindowSize(ImVec2(420.0f, 230.0f), ImGuiCond_Appearing);
-    if (!ImGui::BeginPopupModal("Create Script", &m_showCreateScriptDialog,
-                                ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse))
+    ImGui::SetNextWindowSize(ImVec2(0.0f, 0.0f), ImGuiCond_Appearing);
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, ImGui::GetStyle().Colors[ImGuiCol_WindowBg]);
+
+    ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
+    if (!ImGui::BeginPopupModal("Create Script", &m_showCreateScriptDialog, flags))
+    {
+        ImGui::PopStyleColor();
         return;
+    }
+    ImGui::PopStyleColor();
 
     ImGui::TextWrapped("Create an EntityScript in the current scripts folder:");
     ImGui::Spacing();
@@ -1042,8 +1048,7 @@ void AssetsPanel::renderCreateScriptDialog()
     ImGui::TextUnformatted("Class name:");
     ImGui::SameLine();
     ImGui::SetNextItemWidth(-1.0f);
-    ImGui::InputText("##ClassName", m_scriptClassNameBuffer,
-                     sizeof(m_scriptClassNameBuffer));
+    ImGui::InputText("##ClassName", m_scriptClassNameBuffer, sizeof(m_scriptClassNameBuffer));
 
     if (!m_createScriptError.empty())
     {
@@ -1066,8 +1071,7 @@ void AssetsPanel::renderCreateScriptDialog()
 
         if (!validStart || !validRemainder)
         {
-            m_createScriptError =
-                "Class name must start with a letter or underscore and contain only letters, digits, and underscores.";
+            m_createScriptError = "Class name must start with a letter or underscore and contain only letters, digits, and underscores.";
         }
         else
         {
