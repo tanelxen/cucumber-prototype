@@ -210,12 +210,6 @@ namespace RenderDevice {
         {
             shader.setUniformAt(loc.lightSpaceMatrices, ctx.lightSpace.data(), static_cast<int>(ctx.lightSpace.size()));
         }
-        
-        if (cmd.featureMask & ShaderFeature::HasSpherical)
-        {
-            shader.setUniformAt(loc.sh, shCoefficients.data(), static_cast<int>(shCoefficients.size()));
-        }
-
     }
     
     static void applyRenderState(const RenderCommand& cmd)
@@ -291,8 +285,8 @@ namespace RenderDevice {
             }
             
             const ShaderVariant::Locations& loc = shader->locations();
-            const float alphaCutoff = cmd.blendMode == BlendMode::Mask ? 0.5f : 0.0f;
-            shader->setUniformAt(loc.alphaCutoff, alphaCutoff);
+            // const float alphaCutoff = cmd.blendMode == BlendMode::Mask ? 0.5f : 0.0f;
+            // shader->setUniformAt(loc.alphaCutoff, alphaCutoff);
             
             if (!transformValid || std::memcmp(&lastTransform, &cmd.transform, sizeof(glm::mat4)) != 0)
             {
@@ -352,15 +346,24 @@ namespace RenderDevice {
     {
         UBOLightingBlock uboBlock{};
         uboBlock.lightCount = std::min((int)view.lights.size(), (int)MaxLightsPerView);
-        
-        for (int i = 0; i < uboBlock.lightCount; i++) {
+
+        constexpr float kSpotInnerRatio = 0.8f; // было зашито в шейдере: cos(acos(outer) * 0.8)
+
+        for (int i = 0; i < uboBlock.lightCount; i++)
+        {
             const auto& src = view.lights[i];
-            uboBlock.lights[i].position  = glm::vec4(src.position, (float)src.type);
-            uboBlock.lights[i].direction = glm::vec4(src.direction, src.range);
-            uboBlock.lights[i].color     = glm::vec4(src.color, src.intensity);
+        
+            glm::vec3 dir = src.direction;
+            const float len = glm::length(dir);
+            dir = len > 1e-6f ? dir / len : glm::vec3(0.0f, -1.0f, 0.0f); // у точечных направление не используется
+
+            uboBlock.lights[i].position = glm::vec4(src.position, (float)src.type);
+            uboBlock.lights[i].direction = glm::vec4(dir, src.range);
+            uboBlock.lights[i].color = glm::vec4(src.color, src.intensity);
             uboBlock.lights[i].parameters = glm::vec4(glm::cos(glm::radians(src.spotAngle)),
                                                       static_cast<float>(src.shadowSlot),
-                                                      src.bakedStatic ? 1.0f : 0.0f, 0.0f);
+                                                      src.bakedStatic ? 1.0f : 0.0f,
+                                                      glm::cos(glm::radians(src.spotAngle) * kSpotInnerRatio));
         }
         
         glBindBuffer(GL_UNIFORM_BUFFER, lightingUBO);

@@ -106,10 +106,14 @@ set(SRC_RENDERER
     src/renderer/Texture.h
     src/renderer/Mesh.cpp
     src/renderer/Mesh.h
+
     src/renderer/Shader.cpp
     src/renderer/Shader.h
+    src/renderer/ShaderSource.cpp
+    src/renderer/ShaderSource.h
     src/renderer/ShaderVariant.cpp
     src/renderer/ShaderVariant.h
+
     src/renderer/GizmoRender.cpp
     src/renderer/GizmoRender.h
     src/renderer/SpriteRenderer.cpp

@@ -1,12 +1,8 @@
 #shader vertex
 
-layout (location = 0) in vec4 position;
+#include "include/skinning.glsl"
 
-#ifdef HAS_SKINNING
-layout (location = 3) in ivec4 boneIndices;
-layout (location = 4) in vec4 boneWeights;
-uniform mat4 uBones[128];
-#endif
+layout (location = 0) in vec4 position;
 
 uniform mat4 uModel;
 uniform mat4 uVP;
@@ -17,11 +13,7 @@ void main()
     vec4 localPosition = position;
 
 #ifdef HAS_SKINNING
-    mat4 boneTransform = uBones[boneIndices[0]] * boneWeights[0];
-    boneTransform += uBones[boneIndices[1]] * boneWeights[1];
-    boneTransform += uBones[boneIndices[2]] * boneWeights[2];
-    boneTransform += uBones[boneIndices[3]] * boneWeights[3];
-    localPosition = boneTransform * localPosition;
+    localPosition = skinMatrix() * localPosition;
 #endif
 
     vec4 worldPosition = uModel * localPosition;

@@ -23,11 +23,7 @@ public:
         int viewPos = -1;
         int color = -1;
         int bones = -1;
-        int sh = -1;
         int lightSpaceMatrices = -1;
-        int shadowLightIndices = -1;
-        int shadowLightTypes = -1;
-        int alphaCutoff = -1;
     };
 
     ShaderVariant();

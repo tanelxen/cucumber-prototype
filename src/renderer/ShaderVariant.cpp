@@ -6,13 +6,10 @@
 //
 
 #include "ShaderVariant.h"
-
+#include "ShaderSource.h"
 #include <glad/glad.h>
 
 #include <cstdio>
-#include <fstream>
-#include <iostream>
-#include <sstream>
 #include <utility>
 
 namespace
@@ -152,54 +149,12 @@ void ShaderVariant::unbind() const
     glUseProgram(0);
 }
 
-void ShaderVariant::init(const char* filepath)
+void ShaderVariant::init(const char *filepath)
 {
-    enum ShaderSourceType {
-        SRC_NONE = -1,
-        SRC_VERTEX = 0,
-        SCR_FRAGMENT = 1
-    };
-
-    std::ifstream stream(filepath);
-
-    if (!stream.is_open())
-    {
-        std::cerr << "Error: Failed to open the file at path: " << filepath << std::endl;
+    const ShaderSource src = LoadShaderSource(filepath);
+    if (!src.ok)
         return;
-    }
-
-    std::string line;
-    std::stringstream vertexStream;
-    std::stringstream fragmentStream;
-
-    ShaderSourceType currentType = SRC_NONE;
-
-    while (getline(stream, line))
-    {
-        if (line.find("#shader") != std::string::npos)
-        {
-            if (line.find("vertex") != std::string::npos)
-            {
-                currentType = SRC_VERTEX;
-            }
-            else if (line.find("fragment") != std::string::npos)
-            {
-                currentType = SCR_FRAGMENT;
-            }
-        }
-        else if (currentType == SRC_VERTEX)
-        {
-            vertexStream << line << "\n";
-        }
-        else if (currentType == SCR_FRAGMENT)
-        {
-            fragmentStream << line << "\n";
-        }
-    }
-
-    const std::string vertexSource = vertexStream.str();
-    const std::string fragmentSource = fragmentStream.str();
-    init(vertexSource.c_str(), fragmentSource.c_str());
+    init(src.vertex.c_str(), src.fragment.c_str());
 }
 
 int ShaderVariant::getUniformLocation(const std::string& name) const
@@ -235,11 +190,7 @@ void ShaderVariant::resolveLocations()
     m_locations.viewPos = getUniformLocation("uViewPos");
     m_locations.color = getUniformLocation("color");
     m_locations.bones = getUniformLocation("uBones[0]");
-    m_locations.sh = getUniformLocation("u_SH[0]");
     m_locations.lightSpaceMatrices = getUniformLocation("uLightSpaceMatrices[0]");
-    m_locations.shadowLightIndices = getUniformLocation("uShadowLightIndices[0]");
-    m_locations.shadowLightTypes = getUniformLocation("uShadowLightTypes[0]");
-    m_locations.alphaCutoff = getUniformLocation("uAlphaCutoff");
 }
 
 // Фиксированные текстурные юниты

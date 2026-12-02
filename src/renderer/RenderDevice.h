@@ -42,7 +42,7 @@ namespace RenderDevice {
     
     handle_t getWhiteTexture();
     
-    inline std::vector<glm::vec3> shCoefficients(9, glm::vec3(0.0f));
+    // inline std::vector<glm::vec3> shCoefficients(9, glm::vec3(0.0f));
     
     // Выдаёт пустой RenderView для указанного вида из пула (векторы сохраняют ёмкость между кадрами).
     // Ссылка действительна до следующего acquireView() и до flush().
@@ -69,11 +69,12 @@ namespace ShaderFeature
 {
     constexpr FeatureMask None            = 0;
     constexpr FeatureMask HasAlbedoMap    = 1 << 0;
-    constexpr FeatureMask HasNormalMap    = 1 << 1;
+    // constexpr FeatureMask HasNormalMap    = 1 << 1;
     constexpr FeatureMask HasSkinning     = 1 << 2;
     constexpr FeatureMask HasShadows      = 1 << 3;
-    constexpr FeatureMask HasSpherical    = 1 << 4;
+    // constexpr FeatureMask HasSpherical    = 1 << 4;
     constexpr FeatureMask HasLightMap     = 1 << 5;
+    constexpr FeatureMask HasAlphaTest    = 1 << 6;
 }
 
 namespace RenderLayers

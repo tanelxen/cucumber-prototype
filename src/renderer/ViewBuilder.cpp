@@ -92,11 +92,16 @@ static void EmitObject(RenderView& view, const RenderObject& object)
         cmd.start = surface.startIndex;
         cmd.count = surface.count;
 
-        cmd.pipeline = PipelineType::Generic;
+        // cmd.pipeline = PipelineType::Generic;
         cmd.featureMask = ShaderFeature::None;
         if (object.bones)            cmd.featureMask |= ShaderFeature::HasSkinning;
         if (material.albedoMap > 0)  cmd.featureMask |= ShaderFeature::HasAlbedoMap;
         if (object.lightMap > 0)     cmd.featureMask |= ShaderFeature::HasLightMap;
+
+        if (material.blendMode == BlendMode::Mask)
+        {
+            cmd.featureMask |= ShaderFeature::HasAlphaTest;
+        }
 
         cmd.baseTexture = material.albedoMap;
         cmd.lightMap = object.lightMap;
