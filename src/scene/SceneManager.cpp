@@ -279,6 +279,7 @@ void SceneManager::stopSimulation()
     
     std::cout << "[SceneManager] Остановка симуляции и восстановление сцены..." << std::endl;
     const std::string sceneFilePath = m_activeScene->m_filePath;
+    const std::string sceneName = m_activeScene->m_name;
     const bool isTemporaryPackage = m_activeScene->m_isTemporaryPackage;
     
     // Восстанавливаем сцену редактора в чистую память из сохраненного снапшота
@@ -288,6 +289,7 @@ void SceneManager::stopSimulation()
     if (SceneSerializer::LoadSceneFromMemory(restoredScene.get(), s_levelSnapshot))
     {
         restoredScene->m_filePath = sceneFilePath;
+        restoredScene->m_name = sceneName;
         restoredScene->m_isTemporaryPackage = isTemporaryPackage;
         if (auto* level = restoredScene->getLevel()) level->refreshLightmapCache();
         m_activeScene = std::move(restoredScene);
