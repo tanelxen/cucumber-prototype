@@ -1,11 +1,19 @@
-// Тени: PCF по 2D-картам (солнце, прожекторы) и радиальные кубические (точечные).
+// Тени: аппаратный PCF по 2D-картам (солнце, прожекторы) и радиальным кубическим (точечные).
 // Только фрагментный шейдер. Без HAS_SHADOWS файл ничего не объявляет.
-// Функции не зависят от глобалов шейдера: всё приходит параметрами.
+// Функции не зависят от глобалов шейдера: всё приходит параметрами (кроме uLightSpaceMatrices из ViewBlock).
+//
+// Текстуры теней ДОЛЖНЫ иметь GL_TEXTURE_COMPARE_MODE = GL_COMPARE_REF_TO_TEXTURE,
+// GL_TEXTURE_COMPARE_FUNC = GL_LEQUAL и фильтр GL_LINEAR (см. ShadowSystem), иначе результат не определён.
+// texture() с shadow-сэмплером возвращает долю (0..1) текселей, у которых ref <= сохранённой глубины,
+// причём уже билинейно усреднённую по 2x2 текселям.
+// #include раскрывается текстуально и до препроцессора GLSL, поэтому стоит ВНЕ #ifdef:
+// иначе ViewBlock существовал бы только в теневых вариантах.
+#include "view.glsl"
+
 #ifdef HAS_SHADOWS
 
-uniform mat4 uLightSpaceMatrices[4];   // [0] - солнце вида, [1..3] - прожекторы
-uniform sampler2DArray s_shadowMap;
-uniform samplerCubeArray s_pointShadowMap;
+uniform sampler2DArrayShadow s_shadowMap;
+uniform samplerCubeArrayShadow s_pointShadowMap;
 
 // Диск Пуассона для сэмплинга кубической карты
 const vec2 kPoissonDisk[4] = vec2[](
@@ -43,7 +51,8 @@ float pointShadowVisibility(vec3 P, vec3 N, vec3 L, float ndotl,
     float angularTexelSize = 2.0 / float(textureSize(s_pointShadowMap, 0).x);
 
     float bias = max(0.002, 0.006 * (1.0 - ndotl));   // bias для радиальной глубины
-    const float filterRadius = 2.0;                   // больше - мягче тень, но заметнее шум
+    float reference = fragmentDepth - bias;
+    const float filterRadius = 1.5;                   // каждый тап уже билинейный, поэтому радиус меньше прежних 2.0
     float visibleSamples = 0.0;
 
     for (int i = 0; i < 4; i++)
@@ -54,14 +63,14 @@ float pointShadowVisibility(vec3 P, vec3 N, vec3 L, float ndotl,
         vec3 sampleOffset = (tangent * rotated.x + bitangent * rotated.y) * angularTexelSize * filterRadius;
         vec3 sampleDirection = normalize(lightDirection + sampleOffset);
 
-        float closestDepth = texture(s_pointShadowMap, vec4(sampleDirection, float(slot))).r;
-        visibleSamples += (fragmentDepth - bias <= closestDepth) ? 1.0 : 0.0;
+        visibleSamples += texture(s_pointShadowMap, vec4(sampleDirection, float(slot)), reference);
     }
     return visibleSamples * 0.25;
 }
 
-// Прожектор (isSpot) и направленный свет: 2D-карта, PCF 3x3.
-float planarShadowVisibility(vec3 P, vec3 N, float ndotl, int slot, bool isSpot)
+// Направленный свет (солнце): ортографическая проекция, глубина карты линейная.
+// 4 билинейных PCF-тапа.
+float sunShadowVisibility(vec3 P, vec3 N, float ndotl, int slot)
 {
     // Масштаб смещения для Quake-юнитов. Если тени отрываются от объектов - уменьшите (например, до 1.0)
     const float kNormalOffsetScale = 1.5;
@@ -75,26 +84,69 @@ float planarShadowVisibility(vec3 P, vec3 N, float ndotl, int slot, bool isSpot)
 
     if (any(lessThan(projected, vec3(0.0))) || any(greaterThan(projected, vec3(1.0))))
     {
-        return 1.0;   // вне усечённого конуса тени - считаем освещённым
+        return 1.0;   // вне усечённого объёма тени - считаем освещённым
     }
 
-    // Нелинейная глубина проекции и для прожектора, и для направленного света
-    float bias = isSpot ? max(0.001  * (1.0 - ndotl), 0.0001)
-                        : max(0.0005 * (1.0 - ndotl), 0.00005);
-
+    float bias = max(0.0005 * (1.0 - ndotl), 0.00005);
+    float reference = projected.z - bias;
     vec2 texelSize = 1.0 / vec2(textureSize(s_shadowMap, 0).xy);
-    float visibleSamples = 0.0;
 
-    for (int x = -1; x <= 1; ++x)
+    // 4 билинейных сравнения вместо прежних 9 точечных: каждое усредняет 2x2 текселя,
+    // вместе они покрывают примерно те же 3x3 с плавными (а не ступенчатыми) краями.
+    const float o = 0.5;
+    float visibleSamples = 0.0;
+    visibleSamples += texture(s_shadowMap, vec4(projected.xy + vec2(-o, -o) * texelSize, float(slot), reference));
+    visibleSamples += texture(s_shadowMap, vec4(projected.xy + vec2( o, -o) * texelSize, float(slot), reference));
+    visibleSamples += texture(s_shadowMap, vec4(projected.xy + vec2(-o,  o) * texelSize, float(slot), reference));
+    visibleSamples += texture(s_shadowMap, vec4(projected.xy + vec2( o,  o) * texelSize, float(slot), reference));
+    return visibleSamples * 0.25;
+}
+
+// Прожектор: перспективная проекция, но в карту пишется ЛИНЕЙНАЯ РАДИАЛЬНАЯ глубина (длина / range),
+// как у точечных (ShadowSystem::drawCasters с radialDepth = true).
+//
+// Почему не глубина проекции: она нелинейна (d ~ 1 - near/z), и постоянный bias в её единицах
+// соответствует расстоянию в мире, растущему как z^2. При near = 0.1 уже на сотне юнитов он
+// измеряется метрами, и предметы ближе этого порога к принимающей поверхности перестают
+// отбрасывать тень. В линейной глубине bias можно задать в мировых единицах.
+//
+// cosOuter - cos внешнего угла конуса (parameters.x), по нему восстанавливается угол обзора карты.
+float spotShadowVisibility(vec3 P, vec3 N, float ndotl, int slot,
+                           vec3 lightPos, float range, float cosOuter)
+{
+    const float kNormalOffsetScale = 1.5;   // как у солнца, мировые единицы
+
+    float offsetScale = clamp(1.0 - ndotl, 0.0, 1.0);
+    vec3 biasedPos = P + N * offsetScale * kNormalOffsetScale;
+
+    vec4 lightSpacePosition = uLightSpaceMatrices[slot] * vec4(biasedPos, 1.0);
+    if (lightSpacePosition.w <= 1e-6) return 1.0;   // за плоскостью проекции света
+    vec3 projected = lightSpacePosition.xyz / lightSpacePosition.w * 0.5 + 0.5;
+
+    if (any(lessThan(projected, vec3(0.0))) || any(greaterThan(projected, vec3(1.0))))
     {
-        for (int y = -1; y <= 1; ++y)
-        {
-            float closestDepth = texture(s_shadowMap,
-                vec3(projected.xy + vec2(x, y) * texelSize, float(slot))).r;
-            visibleSamples += (projected.z - bias <= closestDepth) ? 1.0 : 0.0;
-        }
+        return 1.0;
     }
-    return visibleSamples / 9.0;
+
+    float dist = length(biasedPos - lightPos);
+
+    // Bias в мировых единицах из размера текселя карты на этом расстоянии: шаг сетки растёт
+    // с расстоянием, поэтому постоянный bias давал бы "угри" вдали и отрыв теней вблизи.
+    float tanHalfFov = sqrt(max(1.0 - cosOuter * cosOuter, 0.0)) / max(cosOuter, 1e-3);
+    float texelWorld = 2.0 * dist * tanHalfFov / float(textureSize(s_shadowMap, 0).x);
+    float tanIncidence = sqrt(max(1.0 - ndotl * ndotl, 0.0)) / max(ndotl, 0.1);
+    float biasWorld = texelWorld * (1.0 + min(tanIncidence, 4.0));   // 1..5 текселей, больше на скользящих углах
+
+    float reference = (dist - biasWorld) / max(range, 1e-4);
+    vec2 texelSize = 1.0 / vec2(textureSize(s_shadowMap, 0).xy);
+
+    const float o = 0.5;
+    float visibleSamples = 0.0;
+    visibleSamples += texture(s_shadowMap, vec4(projected.xy + vec2(-o, -o) * texelSize, float(slot), reference));
+    visibleSamples += texture(s_shadowMap, vec4(projected.xy + vec2( o, -o) * texelSize, float(slot), reference));
+    visibleSamples += texture(s_shadowMap, vec4(projected.xy + vec2(-o,  o) * texelSize, float(slot), reference));
+    visibleSamples += texture(s_shadowMap, vec4(projected.xy + vec2( o,  o) * texelSize, float(slot), reference));
+    return visibleSamples * 0.25;
 }
 
 #endif

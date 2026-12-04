@@ -1,5 +1,6 @@
 #shader vertex
 
+#include "include/view.glsl"
 #include "include/skinning.glsl"
 
 layout (location = 0) in vec4 position;
@@ -19,7 +20,6 @@ out vec3 vFragPos;
 out vec3 v_Normal;
 
 uniform mat4 uModel;
-uniform mat4 uVP;
 
 // Матрица нормалей без inverse(): cofactor = det * inverse(transpose(m)).
 // Умножение на sign(det) сохраняет направление нормали при зеркальных трансформациях.
@@ -52,7 +52,7 @@ void main()
     g_TexCoord2 = texCoord2;
 #endif
 
-    gl_Position = uVP * uModel * localPosition;
+    gl_Position = uViewProj * uModel * localPosition;
 }
 
 #shader fragment
@@ -72,11 +72,6 @@ uniform sampler2D s_lightMap;
 
 in vec3 vFragPos;
 in vec3 v_Normal;
-
-// TODO: tintColor материала (uniform "color") сейчас не применяется, uViewPos тоже не нужен.
-// Объявления оставлены, чтобы CPU-код (loc.color / loc.viewPos) не менялся.
-uniform vec4 color;
-uniform vec3 uViewPos;
 
 out vec4 FragColor;
 
@@ -134,10 +129,20 @@ void main()
         if (slot >= 0)
         {
             int type = lightType(i);
-            visibility = (type == LIGHT_POINT)
-                ? pointShadowVisibility(vFragPos, N, L, ndotl,
-                                        uLights[i].position.xyz, uLights[i].direction.w, slot, noiseRotation)
-                : planarShadowVisibility(vFragPos, N, ndotl, slot, type == LIGHT_SPOT);
+            if (type == LIGHT_POINT)
+            {
+                visibility = pointShadowVisibility(vFragPos, N, L, ndotl,
+                                                   uLights[i].position.xyz, uLights[i].direction.w, slot, noiseRotation);
+            }
+            else if (type == LIGHT_SPOT)
+            {
+                visibility = spotShadowVisibility(vFragPos, N, ndotl, slot,
+                                                  uLights[i].position.xyz, uLights[i].direction.w, uLights[i].parameters.x);
+            }
+            else
+            {
+                visibility = sunShadowVisibility(vFragPos, N, ndotl, slot);
+            }
         }
 #endif
 

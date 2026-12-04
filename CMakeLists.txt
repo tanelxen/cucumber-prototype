@@ -114,6 +114,10 @@ set(SRC_RENDERER
     src/renderer/ShaderVariant.cpp
     src/renderer/ShaderVariant.h
 
+    src/renderer/UniformBlocks.h
+    src/renderer/UniformRing.cpp
+    src/renderer/UniformRing.h
+
     src/renderer/GizmoRender.cpp
     src/renderer/GizmoRender.h
     src/renderer/SpriteRenderer.cpp

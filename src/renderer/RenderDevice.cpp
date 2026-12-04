@@ -21,6 +21,9 @@
 #include "Shader.h"
 #include "ShaderVariant.h"
 
+#include "UniformBlocks.h"
+#include "UniformRing.h"
+
 #include "SpriteRenderer.h"
 #include "DecalManager.h"
 #include "GizmoRender.h"
@@ -50,7 +53,7 @@ namespace RenderDevice {
     handle_t whiteTextureId;
     handle_t normalTextureId;
     
-    static GLuint lightingUBO = 0;
+    static UniformRing uniformRing;
     struct UBOLightData {
         glm::vec4 position;  // w = type (0=dir, 1=point)
         glm::vec4 direction; // w = range
@@ -99,12 +102,8 @@ namespace RenderDevice {
             normalTextureId = makeTexture(1, 1, true, true, pixels);
         }
         
-        glGenBuffers(1, &lightingUBO);
-        glBindBuffer(GL_UNIFORM_BUFFER, lightingUBO);
-        glBufferData(GL_UNIFORM_BUFFER, sizeof(UBOLightingBlock), nullptr, GL_DYNAMIC_DRAW);
-        glBindBufferBase(GL_UNIFORM_BUFFER, 1, lightingUBO); // Привязываем к binding point = 1
-        glBindBuffer(GL_UNIFORM_BUFFER, 0);
-        
+        uniformRing.init();
+
         GLState::invalidate();
     }
     
@@ -196,22 +195,6 @@ namespace RenderDevice {
         return nullptr;
     }
     
-    // Uniform'ы, одинаковые для всех команд вида. Значения живут в программе, поэтому достаточно
-    // выставить их один раз после выбора программы.
-    static void applyViewUniforms(const ShaderVariant& shader, const PassContext& ctx, const RenderCommand& cmd)
-    {
-        const ShaderVariant::Locations& loc = shader.locations();
-        
-        shader.setUniformAt(loc.vp, ctx.viewProj);
-        shader.setUniformAt(loc.viewPos, ctx.cameraPos);
-        
-        // Слот тени каждого источника приходит в UBO (LightData.parameters.y), здесь только матрицы 2D-карт
-        if (ctx.hasShadows && cmd.pipeline == PipelineType::Generic)
-        {
-            shader.setUniformAt(loc.lightSpaceMatrices, ctx.lightSpace.data(), static_cast<int>(ctx.lightSpace.size()));
-        }
-    }
-    
     static void applyRenderState(const RenderCommand& cmd)
     {
         GLState::cullFace(cmd.reverseWinding ? GL_FRONT : GL_BACK);
@@ -280,8 +263,6 @@ namespace RenderDevice {
                     transformValid = false;
                     colorValid = false;
                 }
-                
-                applyViewUniforms(*shader, ctx, cmd);
             }
             
             const ShaderVariant::Locations& loc = shader->locations();
@@ -365,12 +346,27 @@ namespace RenderDevice {
                                                       src.bakedStatic ? 1.0f : 0.0f,
                                                       glm::cos(glm::radians(src.spotAngle) * kSpotInnerRatio));
         }
-        
-        glBindBuffer(GL_UNIFORM_BUFFER, lightingUBO);
-        glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(UBOLightingBlock), &uboBlock);
-        glBindBuffer(GL_UNIFORM_BUFFER, 0);
+
+        uniformRing.push(UniformBinding::Lighting, &uboBlock, sizeof(uboBlock));
+
+        static_assert(std::tuple_size<decltype(PassContext::lightSpace)>::value == kMaxShadowMatrices,
+                      "PassContext::lightSpace must match ViewBlock");
     }
-    
+
+    static void uploadView(const PassContext &ctx)
+    {
+        UBOViewBlock block{};
+        block.viewProj = ctx.viewProj;
+        block.cameraPos = glm::vec4(ctx.cameraPos, 1.0f);
+
+        for (int i = 0; i < kMaxShadowMatrices; ++i)
+        {
+            block.lightSpace[i] = ctx.lightSpace[i];
+        }
+
+        uniformRing.push(UniformBinding::View, &block, sizeof(block));
+    }
+
     static void renderView(RenderView& view, ShadowSystem& shadows)
     {
         view.sortCommands();
@@ -430,7 +426,9 @@ namespace RenderDevice {
         ctx.cameraPos = desc.camera.position;
         ctx.hasShadows = hasShadows;
         ctx.lightSpace = shadows.lightSpaceMatrices(view.sun);
-        
+
+        uploadView(ctx);
+
         if (hasShadows)
         {
             shadows.bindForSampling();
@@ -488,6 +486,8 @@ namespace RenderDevice {
     
     void flush(ShadowSystem& shadows)
     {
+        uniformRing.beginFrame();
+
         if (viewCount > 0)
         {
             // Порядок видов: стабильная сортировка индексов (RenderView тяжёлые, их не двигаем)

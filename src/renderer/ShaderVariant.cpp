@@ -7,6 +7,8 @@
 
 #include "ShaderVariant.h"
 #include "ShaderSource.h"
+#include "UniformBlocks.h"
+
 #include <glad/glad.h>
 
 #include <cstdio>
@@ -127,11 +129,18 @@ void ShaderVariant::init(const char* vert, const char* frag)
 
     m_programId = program;
 
-    // Блок освещения -> binding point 1 (тот же индекс, что и в glBindBufferBase)
-    const GLuint blockIndex = glGetUniformBlockIndex(m_programId, "LightingBlock");
-    if (blockIndex != GL_INVALID_INDEX)
+    // Настройка UBO
+    struct BlockBinding { const char* name; GLuint binding; };
+
+    static const BlockBinding kBlocks[] = {
+        { "ViewBlock",     UniformBinding::View },
+        { "LightingBlock", UniformBinding::Lighting },
+    };
+
+    for (const BlockBinding& b : kBlocks)
     {
-        glUniformBlockBinding(m_programId, blockIndex, 1);
+        const GLuint index = glGetUniformBlockIndex(m_programId, b.name);
+        if (index != GL_INVALID_INDEX) glUniformBlockBinding(m_programId, index, b.binding);
     }
 
     fetchAllActiveUniforms();
@@ -186,11 +195,8 @@ void ShaderVariant::fetchAllActiveUniforms()
 void ShaderVariant::resolveLocations()
 {
     m_locations.model = getUniformLocation("uModel");
-    m_locations.vp = getUniformLocation("uVP");
-    m_locations.viewPos = getUniformLocation("uViewPos");
     m_locations.color = getUniformLocation("color");
     m_locations.bones = getUniformLocation("uBones[0]");
-    m_locations.lightSpaceMatrices = getUniformLocation("uLightSpaceMatrices[0]");
 }
 
 // Фиксированные текстурные юниты

@@ -19,11 +19,8 @@ public:
     struct Locations
     {
         int model = -1;
-        int vp = -1;
-        int viewPos = -1;
         int color = -1;
         int bones = -1;
-        int lightSpaceMatrices = -1;
     };
 
     ShaderVariant();
