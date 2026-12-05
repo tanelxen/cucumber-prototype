@@ -432,7 +432,7 @@ static void DrawTransformComponent(TransformComponent* transform)
     ImGui::EndTable();
 }
 
-static void DrawCollisionBits(const char* label, uint32_t& bitmask)
+static void DrawBits(const char* label, uint32_t& bitmask)
 {
     BeginPropertyRow(label);
     ImGui::PushID(label);
@@ -536,8 +536,9 @@ static void DrawMeshComponent(MeshComponent* comp)
     }
     ImGui::PopStyleColor();
     
-    if (comp->mesh) {
-        DrawCollisionBits("Layer", comp->layer);
+    if (comp->mesh)
+    {
+        DrawBits("Render Layer", comp->layer);
     }
     ImGui::EndTable();
 }
@@ -683,7 +684,6 @@ static void DrawCollisionComponent(ColliderComponent* comp)
         "Character Hitbox",
         "Interactive",
         "Projectile",
-        "Trigger",
         "Debris"
     };
     
@@ -747,7 +747,7 @@ static void DrawAudioDetails(AudioComponent* component)
     ImGui::SameLine();
     if (ImGui::Button("Stop##SoundStop")) {
         component->stop();
-        component->SetCurrentTime(0.0f); // Сбрасываем в начало
+        component->SetPlaybackTime(0.0f); // Сбрасываем в начало
     }
     
     ImGui::SameLine();
@@ -757,7 +757,7 @@ static void DrawAudioDetails(AudioComponent* component)
     }
     
     //    // 2. Прогресс-бар воспроизведения
-    float currentTime = component->GetCurrentTime();
+    float currentTime = component->GetPlaybackTime();
     float totalTime = component->m_length;
     float progress = (totalTime > 0.0f) ? (currentTime / totalTime) : 0.0f;
     
@@ -855,9 +855,9 @@ static void DrawLightComponent(LightComponent *comp)
     {
         BeginPropertyRow("Range");
         ImGui::DragFloat("##range", &comp->range, 1.0f, 0.01f, 100000.0f, "%.2f");
-        BeginPropertyRow("Linear Att.");
+        BeginPropertyRow("Linear");
         ImGui::DragFloat("##linear", &comp->linear, 0.001f, 0.0f, 1000.0f, "%.4f");
-        BeginPropertyRow("Quadratic Att.");
+        BeginPropertyRow("Quadratic");
         ImGui::DragFloat("##quadratic", &comp->quadratic, 0.001f, 0.0f, 1000.0f, "%.4f");
     }
     if (comp->type == LightType::Spot)
@@ -886,12 +886,13 @@ static void DrawScriptProperties(ScriptComponent* component)
         hasVisibleProperties = true;
         if (!property.header.empty())
         {
-            ImGui::TableNextRow();
-            ImGui::TableSetColumnIndex(0);
-            ImGui::TextColored(ImVec4(0.3f, 0.7f, 1.0f, 1.0f), "%s",
-                               property.header.c_str());
-            ImGui::TableSetColumnIndex(1);
-            ImGui::Separator();
+            // ImGui::TableNextRow();
+            // ImGui::TableSetColumnIndex(0);
+            // ImGui::TextColored(ImVec4(0.3f, 0.7f, 1.0f, 1.0f), "%s",
+            //                    property.header.c_str());
+            ImGui::SeparatorText(property.header.c_str());
+            // ImGui::TableSetColumnIndex(1);
+            // ImGui::Separator();
         }
 
         ImGui::PushID(property.name.c_str());
@@ -952,8 +953,7 @@ static void DrawScriptProperties(ScriptComponent* component)
                 ImGui::PushStyleColor(ImGuiCol_Button,
                                       hasReference ? ImVec4(0.2f, 0.4f, 0.2f, 1.0f)
                                                    : ImVec4(0.3f, 0.3f, 0.3f, 1.0f));
-                ImGui::Button((buttonLabel + "##value").c_str(),
-                              ImVec2(ImGui::GetContentRegionAvail().x, 0));
+                ImGui::Button((buttonLabel + "##value").c_str(), ImVec2(ImGui::GetContentRegionAvail().x, 0));
                 showReferenceTooltip = ImGui::IsItemHovered();
                 ImGui::PopStyleColor();
 
@@ -1016,8 +1016,11 @@ static void DrawScriptProperties(ScriptComponent* component)
     }
 
     ImGui::EndTable();
+
     if (!hasVisibleProperties)
+    {
         ImGui::TextDisabled("No exposed script properties.");
+    }
 }
 
 static void OpenScriptFile(const std::filesystem::path& path)
@@ -1187,7 +1190,7 @@ void RegisterComponentsUI() {
             ImGui::SameLine();
             ImGui::TextUnformatted(comp->m_isPrimary ? "Primary" : "Secondary");
         }
-        DrawCollisionBits("Culling Mask", comp->cullingMask);
+        DrawBits("Culling Mask", comp->cullingMask);
         BeginPropertyRow("Clear Depth Only");
         ImGui::Checkbox("##clearDepthOnly", &comp->clearDepthOnly);
         BeginPropertyRow("Depth");

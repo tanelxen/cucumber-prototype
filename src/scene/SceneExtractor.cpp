@@ -20,14 +20,6 @@
 #include <cstdint>
 #include <type_traits>
 
-// указатель может быть raw или умным — приводим к raw
-template <typename P>
-static auto RawPtr(const P& p)
-{
-    if constexpr (std::is_pointer_v<P>) return p;
-    else                                return p.get();
-}
-
 // Каждая поверхность карты — отдельный статический объект со своим AABB
 static void AddLevelSurfaces(const ILevelMesh& mesh, RenderScene& out)
 {
@@ -73,14 +65,13 @@ void ExtractRenderScene(WorldScene& world, RenderScene& out)
         // --- Меши ---
         if (auto* meshComponent = entity->getComponent<MeshComponent>())
         {
-            const Mesh* mesh = RawPtr(meshComponent->mesh);
+            const Mesh* mesh = meshComponent->mesh.get();
             const unsigned int vao = mesh ? mesh->getVAOId() : 0;
 
             if (mesh && vao != 0 && !mesh->m_surfaces.empty())
             {
                 RenderObject object;
-                object.geometry = { vao, &mesh->m_surfaces, &mesh->m_materials, 0,
-                                    static_cast<uint32_t>(mesh->m_surfaces.size()) };
+                object.geometry = { vao, &mesh->m_surfaces, &mesh->m_materials, 0, static_cast<uint32_t>(mesh->m_surfaces.size()) };
                 object.world = entity->getTransform().getWorldMatrix();
                 object.layer = meshComponent->layer;
 
@@ -118,7 +109,7 @@ void ExtractRenderScene(WorldScene& world, RenderScene& out)
             if (!lightComponent->enabled) continue;
             if (lightComponent->mode == LightMode::Baked) continue;
 
-            GPUTimeLight light{};
+            RenderLight light{};
             light.id = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(entity));   // идентичность для кэша теней
             light.type = static_cast<int>(lightComponent->type);
             light.color = lightComponent->color;

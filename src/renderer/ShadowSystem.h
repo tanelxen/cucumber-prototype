@@ -33,8 +33,8 @@ struct ShadowSettings
 {
     int pointSlots = 16;               // точечных источников с тенью одновременно
     int pointResolution = 256;         // сторона грани кубической карты (память: slots * 6 * res^2 * 4 байта)
-    int spotSlots = 3;                 // 1..3: ограничено размером uLightSpaceMatrices[4] в generic.glsl (слот 0 — солнце)
-    int mapResolution = 1024;          // солнце и прожекторы (2D-массив)
+    int spotSlots = 3;                 // 1..3: ограничено размером uLightSpaceMatrices[4] в include/view.glsl (слот 0 — солнце)
+    int mapResolution = 512;          // солнце и прожекторы (2D-массив)
     int maxFaceRendersPerFrame = 24;   // бюджет перерисовки за кадр
     uint32_t casterLayers = RenderLayers::Default | RenderLayers::Static;
     float slotHysteresis = 1.3f;       // бонус к приоритету источника, уже владеющего слотом
@@ -69,7 +69,7 @@ public:
     int slotOf(uint32_t sceneLightIndex) const;
 
     // Солнце вида. Базовые виды (ClearMode::ColorDepth) получают свою карту, оверлеи используют готовую.
-    void planSun(const RenderScene& scene, const ViewDesc& desc, const GPUTimeLight& sun, SunShadow& out);
+    void planSun(const RenderScene& scene, const ViewDesc& desc, const RenderLight& sun, SunShadow& out);
 
     // --- GL ---
     void renderQueued();                    // грани точечных/прожекторных источников (после plan, до flush)
@@ -109,11 +109,11 @@ private:
         std::vector<const RenderObject*> casters;
     };
 
-    float score(const GPUTimeLight& light, const std::vector<ViewDesc>& views) const;
+    float score(const RenderLight& light, const std::vector<ViewDesc>& views) const;
     static int findSlot(const std::vector<Slot>& pool, uint64_t lightId);
 
     void planPool(const RenderScene& scene, std::vector<Slot>& pool, std::vector<Candidate>& candidates, bool point);
-    void planLight(const RenderScene& scene, const GPUTimeLight& light, Slot& slot, int slotIndex, bool point, float score);
+    void planLight(const RenderScene& scene, const RenderLight& light, Slot& slot, int slotIndex, bool point, float score);
     void applyBudget();
 
     void beginPass();

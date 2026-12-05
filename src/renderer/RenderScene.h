@@ -66,7 +66,7 @@ public:
 
     std::vector<RenderObject> staticObjects;
     std::vector<RenderObject> dynamicObjects;
-    std::vector<GPUTimeLight> lights;
+    std::vector<RenderLight> lights;
 
     // --- Заполнение (SceneExtractor) ---
     void beginFrame();                       // чистит динамику и свет, статику не трогает

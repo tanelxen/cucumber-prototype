@@ -37,13 +37,13 @@ struct AudioComponent : public Component
     
     void destroy();
     
-    float GetCurrentTime() const;
+    float GetPlaybackTime() const;
     
     // Возвращает общую длину трека в секундах
     float GetLength() const;
     
     // Позволяет перематывать трек (нужно для прогресс-бара, если делать его интерактивным)
-    void SetCurrentTime(float seconds);
+    void SetPlaybackTime(float seconds);
     
     bool IsPlaying() const;
     

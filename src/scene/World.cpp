@@ -211,11 +211,6 @@ void WorldScene::registerComponent(Component *component)
         m_globalUpdatables.push_back(component);
     }
     
-    // Регистрируем коллайдеры в выделенный список
-    if (auto* collider = dynamic_cast<ColliderComponent*>(component)) {
-        m_globalColliders.push_back(collider);
-    }
-    
     if (auto* camera = dynamic_cast<CameraComponent*>(component)) {
         m_cameras.add(camera);
     }
@@ -233,12 +228,6 @@ void WorldScene::unregisterComponent(Component *component)
     m_globalUpdatables.erase(std::remove(m_globalUpdatables.begin(), m_globalUpdatables.end(), component),
                              m_globalUpdatables.end()
                              );
-    
-    // Удаляем из списка коллайдеров
-    // А нужен ли тут dynamic_cast???
-    if (auto* collider = dynamic_cast<ColliderComponent*>(component)) {
-        m_globalColliders.erase(std::remove(m_globalColliders.begin(), m_globalColliders.end(), collider), m_globalColliders.end());
-    }
     
     if (auto* camera = dynamic_cast<CameraComponent*>(component)) {
         m_cameras.remove(camera);
@@ -280,111 +269,5 @@ void WorldScene::cleanupDeadEntities()
                                         [entity](const std::unique_ptr<Entity>& e) { return e.get() == entity; }),
                          m_entities.end()
                          );
-    }
-}
-
-#include <Jolt/Physics/Collision/RayCast.h>
-#include <Jolt/Physics/Collision/CastResult.h>
-#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
-#include <Jolt/Physics/Body/BodyLockInterface.h>
-
-void WorldScene::lineTrace(struct RaycastHit& outHit,
-                           const glm::vec3& start,
-                           const glm::vec3& direction,
-                           float maxDistance,
-                           Entity* ignoreEntity,
-                           uint32_t mask) const
-{
-    glm::vec3 normDir = glm::normalize(direction);
-    
-    outHit.bHit = false;
-    outHit.fraction = 1.0f;
-    outHit.hitPosition = start + normDir * maxDistance;
-    outHit.hitNormal = -normDir;
-    outHit.hitEntity = nullptr;
-    outHit.hitComponent = nullptr;
-    
-    glm::vec3 rayVector = normDir * maxDistance;
-    JPH::RRayCast joltRay(QuakeToJoltPosition(start), QuakeToJolt(rayVector));
-    
-    JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> collector;
-    JPH::RayCastSettings raySettings;
-    
-    // 1. БЫСТРЫЙ ФИЛЬТР ПО СЛОЯМ (работает на этапе BroadPhase без BodyLock)
-    class MaskObjectLayerFilter final : public JPH::ObjectLayerFilter
-    {
-    public:
-        explicit MaskObjectLayerFilter(uint32_t mask) : mMask(mask) {}
-        
-        bool ShouldCollide(JPH::ObjectLayer inLayer) const override
-        {
-            return (mMask & LayerBits::ToBit(inLayer)) != 0;
-        }
-    private:
-        uint32_t mMask;
-    };
-    
-    // 2. ФИЛЬТР ПО СУЩНОСТИ (вызывается только для тел из разрешенных слоев)
-    class IgnoreEntityBodyFilter final : public JPH::BodyFilter
-    {
-    public:
-        explicit IgnoreEntityBodyFilter(const Entity* ignoreEntity) : mIgnoreEntity(ignoreEntity) {}
-        
-        bool ShouldCollide(const JPH::BodyID& inBodyID) const override
-        {
-            if (!mIgnoreEntity)
-                return true;
-            
-            // Используем NoLock версию или стандартный Lock (в Jolt GetUserData безопасен без лока, если тела не удаляются в этот момент)
-            uint64_t rawUserData = PhysicsSystem::Get().GetJolt().GetBodyInterfaceNoLock().GetUserData(inBodyID);
-            if (rawUserData != 0)
-            {
-                auto* userData = reinterpret_cast<const PhysicsUserData*>(rawUserData);
-                if (userData && userData->entity == mIgnoreEntity)
-                    return false;
-            }
-            return true;
-        }
-    private:
-        const Entity* mIgnoreEntity;
-    };
-    
-    MaskObjectLayerFilter layerFilter(mask);
-    IgnoreEntityBodyFilter bodyFilter(ignoreEntity);
-    
-    PhysicsSystem::Get().GetJolt().GetNarrowPhaseQuery().CastRay(
-                                                                 joltRay,
-                                                                 raySettings,
-                                                                 collector,
-                                                                 JPH::BroadPhaseLayerFilter(),
-                                                                 layerFilter,
-                                                                 bodyFilter
-                                                                 );
-    
-    if (collector.HadHit())
-    {
-        outHit.fraction = collector.mHit.mFraction;
-        outHit.bHit = true;
-        outHit.hitPosition = start + normDir * (maxDistance * outHit.fraction);
-        
-        JPH::BodyLockRead lock(PhysicsSystem::Get().GetJolt().GetBodyLockInterface(), collector.mHit.mBodyID);
-        if (lock.Succeeded())
-        {
-            const JPH::Body& body = lock.GetBody();
-            
-            // Переводим нормаль обратно из координат Jolt в координаты Quake!
-            JPH::Vec3 joltNormal = body.GetWorldSpaceSurfaceNormal(collector.mHit.mSubShapeID2, joltRay.GetPointOnRay(outHit.fraction));
-            outHit.hitNormal = glm::vec3(joltNormal.GetX(), joltNormal.GetY(), joltNormal.GetZ());
-            
-            if (body.GetUserData() != 0)
-            {
-                auto* userData = reinterpret_cast<const PhysicsUserData*>(body.GetUserData());
-                if (userData)
-                {
-                    outHit.hitEntity = userData->entity;
-                    outHit.hitComponent = userData->component;
-                }
-            }
-        }
     }
 }

@@ -33,6 +33,8 @@ public:
 
     static asIScriptObject* FindScriptObject(Entity* entity, const std::string& className);
     static CScriptHandle GetScriptOnEntity(Entity* entity, const std::string& className);
+    
+    static asIScriptObject* FindScriptObject(Entity* entity, asITypeInfo* targetType);
 
 private:
     void registerEngineApi(const ScriptRuntimeOptions& options);

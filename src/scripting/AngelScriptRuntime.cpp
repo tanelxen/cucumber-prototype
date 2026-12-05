@@ -368,6 +368,35 @@ asIScriptObject* AngelScriptRuntime::FindScriptObject(Entity* entity, const std:
     return nullptr;
 }
 
+// Поиск по реализациям
+asIScriptObject* AngelScriptRuntime::FindScriptObject(Entity* entity, asITypeInfo* targetType)
+{
+    if (!entity || !targetType) return nullptr;
+    
+    for (ScriptComponent* component : entity->getComponents<ScriptComponent>())
+    {
+        IScriptInstance* instance = component->getScriptInstance();
+        auto* angelInstance = dynamic_cast<AngelScriptInstance*>(instance);
+        if (!angelInstance) continue;
+        
+        asIScriptObject* scriptObj = angelInstance->getObject();
+        if (!scriptObj) continue;
+        
+        asITypeInfo* objType = scriptObj->GetObjectType();
+        if (!objType) continue;
+        
+        // Проверяем точное совпадение класса, наследование или реализацию интерфейса
+        if (objType == targetType ||
+            objType->DerivesFrom(targetType) ||
+            objType->Implements(targetType))
+        {
+            return scriptObj;
+        }
+    }
+    return nullptr;
+}
+
+
 IScriptRuntime& GetScriptRuntime()
 {
     return GetAngelScriptRuntime();

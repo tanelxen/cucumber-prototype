@@ -12,6 +12,7 @@
 #include <memory>
 
 class PhysicsContactListener;
+class Entity;
 
 class PhysicsSystem
 {
@@ -30,6 +31,13 @@ public:
     JPH::BodyInterface& GetBodyInterface() { return m_physicsSystem.GetBodyInterface(); }
     JPH::TempAllocatorImpl* GetTempAllocator() { return m_TempAllocator; };
     PhysicsContactListener* GetContactListener() { return m_contactListener.get(); }
+    
+    void lineTrace(struct RaycastHit& outHit,
+                   const glm::vec3& start,
+                   const glm::vec3& direction,
+                   float maxDistance,
+                   Entity* ignoreEntity,
+                   uint32_t mask = 0xFFFFFFFF) const;
     
 private:
     PhysicsSystem();

@@ -88,9 +88,24 @@ static float length(const glm::vec3& v)
     return glm::length(v);
 }
 
+static glm::vec3 normalize(const glm::vec3& v)
+{
+    return glm::normalize(v);
+}
+
 static float my_sin(float a)
 {
-    return sin(a);
+    return std::sin(a);
+}
+
+static float my_cos(float a)
+{
+    return std::cos(a);
+}
+
+static float abs_float(float a)
+{
+    return std::abs(a);
 }
 
 void RegisterMath(asIScriptEngine* engine)
@@ -158,6 +173,7 @@ void RegisterMath(asIScriptEngine* engine)
     engine->RegisterGlobalFunction("float dot(const Vector3 &in, const Vector3 &in)", asFUNCTION(dot), asCALL_CDECL);
     engine->RegisterGlobalFunction("float distance(const Vector3 &in, const Vector3 &in)", asFUNCTION(distance), asCALL_CDECL);
     engine->RegisterGlobalFunction("float length(const Vector3 &in)", asFUNCTION(length), asCALL_CDECL);
+    engine->RegisterGlobalFunction("Vector3 normalize(const Vector3 &in)", asFUNCTION(normalize), asCALL_CDECL);
     
     engine->SetDefaultNamespace("Math");
     engine->RegisterGlobalFunction("float RandomFloat(float, float)", asFUNCTION(RandomFloat), asCALL_CDECL);
@@ -168,6 +184,8 @@ void RegisterMath(asIScriptEngine* engine)
     engine->RegisterGlobalFunction("float min(float, float)", asFUNCTION(min_float), asCALL_CDECL);
     engine->RegisterGlobalFunction("float max(float, float)", asFUNCTION(max_float), asCALL_CDECL);
     engine->RegisterGlobalFunction("float sin(float)", asFUNCTION(my_sin), asCALL_CDECL);
+    engine->RegisterGlobalFunction("float cos(float)", asFUNCTION(my_cos), asCALL_CDECL);
+    engine->RegisterGlobalFunction("float abs(float)", asFUNCTION(abs_float), asCALL_CDECL);
     engine->SetDefaultNamespace("");
 }
 

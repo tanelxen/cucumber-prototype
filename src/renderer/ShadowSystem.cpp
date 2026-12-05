@@ -70,7 +70,7 @@ namespace
         return lightProjection * lightView;
     }
 
-    glm::mat4 SpotMatrix(const GPUTimeLight& light)
+    glm::mat4 SpotMatrix(const RenderLight& light)
     {
         const glm::vec3 direction = glm::normalize(light.direction);
         const float angle = glm::clamp(light.spotAngle, 1.0f, 89.0f);
@@ -80,7 +80,7 @@ namespace
         return lightProjection * lightView;
     }
 
-    std::array<glm::mat4, 6> PointMatrices(const GPUTimeLight& light)
+    std::array<glm::mat4, 6> PointMatrices(const RenderLight& light)
     {
         const glm::mat4 projection = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, glm::max(light.range, 0.2f));
         // Порядок граней куба: +X, -X, +Y, -Y, +Z, -Z (слой = слот * 6 + грань)
@@ -105,7 +105,7 @@ namespace
 
     // BakedAndRealtime-источник на лайтмапленной статике не работает (она получает его из лайтмапы), так что
     // рантайм-тень нужна только динамическим приёмникам. Нет таких в радиусе света — слот не тратим.
-    bool HasDynamicReceiver(const RenderScene& scene, const GPUTimeLight& light)
+    bool HasDynamicReceiver(const RenderScene& scene, const RenderLight& light)
     {
         const AABB sphere = SphereBounds(light.position, light.range);
         for (const RenderObject& object : scene.dynamicObjects)
@@ -225,7 +225,7 @@ int ShadowSystem::findSlot(const std::vector<Slot>& pool, uint64_t lightId)
     return -1;
 }
 
-float ShadowSystem::score(const GPUTimeLight& light, const std::vector<ViewDesc>& views) const
+float ShadowSystem::score(const RenderLight& light, const std::vector<ViewDesc>& views) const
 {
     const AABB sphere = SphereBounds(light.position, light.range);
 
@@ -257,7 +257,7 @@ void ShadowSystem::plan(const RenderScene& scene, const std::vector<ViewDesc>& v
 
     for (uint32_t i = 0; i < scene.lights.size(); ++i)
     {
-        const GPUTimeLight& light = scene.lights[i];
+        const RenderLight& light = scene.lights[i];
         if (!light.castShadows || light.range <= 0.1f || light.id == 0) continue;
 
         const bool isPoint = light.type == kPoint;
@@ -369,7 +369,7 @@ void ShadowSystem::planPool(const RenderScene& scene, std::vector<Slot>& pool,
     }
 }
 
-void ShadowSystem::planLight(const RenderScene& scene, const GPUTimeLight& light, Slot& slot,
+void ShadowSystem::planLight(const RenderScene& scene, const RenderLight& light, Slot& slot,
                              int slotIndex, bool point, float score)
 {
     const int faceCount = point ? 6 : 1;
@@ -483,7 +483,7 @@ int ShadowSystem::slotOf(uint32_t sceneLightIndex) const
     return sceneLightIndex < m_lightSlot.size() ? m_lightSlot[sceneLightIndex] : -1;
 }
 
-void ShadowSystem::planSun(const RenderScene& scene, const ViewDesc& desc, const GPUTimeLight& sun, SunShadow& out)
+void ShadowSystem::planSun(const RenderScene& scene, const ViewDesc& desc, const RenderLight& sun, SunShadow& out)
 {
     out.casters.clear();
     out.render = false;

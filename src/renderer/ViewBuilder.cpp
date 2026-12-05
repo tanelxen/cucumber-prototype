@@ -3,15 +3,14 @@
 //  Cucumber
 //
 //  Единственное место, где объекты сцены превращаются в RenderCommand.
-//  Mesh и MapMesh больше не знают про RenderView. Кастеры теней сюда больше не попадают: их отбирает ShadowSystem.
 //
 
 #include "ViewBuilder.h"
 
 #include "RenderDevice.h"
 #include "ShadowSystem.h"
-#include "components/LightComponent.h"   // LightType
-#include "Mesh.h"             // Surface, Material
+#include "components/LightComponent.h"      // LightType
+#include "Mesh.h"                           // Surface, Material
 
 #include <algorithm>
 
@@ -19,8 +18,7 @@
 // Пока всё влезает в UBO (16), порядок сценовый и стабильный. Если не влезает (например, в редакторе при отлёте
 // камеры виден весь уровень), остаются самые важные для ЭТОЙ камеры: intensity * range / (расстояние + range),
 // а порядок внутри UBO снова сценовый, чтобы он не "прыгал". Слот тени источнику назначил ShadowSystem::plan.
-static void SelectLights(const RenderScene& scene, const ViewDesc& desc, const Frustum& frustum,
-                         const ShadowSystem& shadows, std::vector<GPUTimeLight>& out)
+static void SelectLights(const RenderScene& scene, const ViewDesc& desc, const Frustum& frustum, const ShadowSystem& shadows, std::vector<RenderLight>& out)
 {
     struct Candidate { uint32_t index; float score; };
     static std::vector<Candidate> candidates;   // между кадрами сохраняет ёмкость
@@ -35,7 +33,7 @@ static void SelectLights(const RenderScene& scene, const ViewDesc& desc, const F
 
     for (uint32_t i = 0; i < scene.lights.size(); ++i)
     {
-        const GPUTimeLight& light = scene.lights[i];
+        const RenderLight& light = scene.lights[i];
         if (light.type == kDirectional) continue;
 
         float score = 0.0f;
@@ -63,7 +61,7 @@ static void SelectLights(const RenderScene& scene, const ViewDesc& desc, const F
 
     for (const Candidate& c : candidates)
     {
-        GPUTimeLight copy = scene.lights[c.index];
+        RenderLight copy = scene.lights[c.index];
         copy.shadowSlot = copy.castShadows ? shadows.slotOf(c.index) : -1;
         out.push_back(copy);
     }
@@ -132,7 +130,7 @@ void SubmitViews(const RenderScene& scene, const std::vector<ViewDesc>& views, S
         SelectLights(scene, desc, frustum, shadows, view.lights);
 
         // Солнце зависит от камеры вида, поэтому планируется здесь, а не в ShadowSystem::plan
-        for (GPUTimeLight& light : view.lights)
+        for (RenderLight& light : view.lights)
         {
             if (light.type != kDirectional || !light.castShadows) continue;
 
@@ -140,14 +138,26 @@ void SubmitViews(const RenderScene& scene, const std::vector<ViewDesc>& views, S
             if (light.bakedStatic && scene.dynamicObjects.empty()) break;
 
             shadows.planSun(scene, desc, light, view.sun);
-            if (view.sun.enabled) light.shadowSlot = 0;
+            
+            if (view.sun.enabled)
+            {
+                light.shadowSlot = 0;
+            }
+            
             break;
         }
 
         // Отсечение по камере: одно для всей сцены (карта + меши)
         scene.cull(frustum, desc.layerMask, cull);
 
-        for (uint32_t id : cull.visibleStatic)  EmitObject(view, scene.staticObjects[id]);
-        for (uint32_t id : cull.visibleDynamic) EmitObject(view, scene.dynamicObjects[id]);
+        for (uint32_t id : cull.visibleStatic)
+        {
+            EmitObject(view, scene.staticObjects[id]);
+        }
+        
+        for (uint32_t id : cull.visibleDynamic)
+        {
+            EmitObject(view, scene.dynamicObjects[id]);
+        }
     }
 }

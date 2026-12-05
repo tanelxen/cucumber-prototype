@@ -38,21 +38,13 @@ void RigidbodyComponent::CreatePhysicsBody()
     glm::vec3 worldPos = owner->getTransform().getWorldPosition();
     glm::quat worldRot = owner->getTransform().getWorldRotation();
     
-    JPH::EMotionType joltMotion = (bodyType == PhysicsBodyType::Dynamic)
-    ? JPH::EMotionType::Dynamic
-    : JPH::EMotionType::Kinematic;
-    
-    // Если на коллайдере стоит галочка isTrigger, тело становится триггером (если слой не переопределен, например, под PROJECTILE)
-    JPH::ObjectLayer finalLayer = (collider->isTrigger && collider->layer != Layers::PROJECTILE)
-    ? Layers::TRIGGER
-    : collider->layer;
+    JPH::EMotionType joltMotion = (bodyType == PhysicsBodyType::Dynamic) ? JPH::EMotionType::Dynamic : JPH::EMotionType::Kinematic;
     
     JPH::BodyCreationSettings settings(shape,
                                        QuakeToJoltPosition(worldPos),
                                        JPH::Quat(worldRot.x, worldRot.y, worldRot.z, worldRot.w),
                                        joltMotion,
-                                       finalLayer
-                                       );
+                                       collider->layer);
     
     if (collider->isTrigger)
     {

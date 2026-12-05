@@ -3,7 +3,6 @@
 //  Cucumber
 //
 //  Описание "вида": ЧТО рисовать (камера, слои) и КУДА (цель, размер).
-//  Ничего не знает про сцену, команды рендера и OpenGL.
 //
 
 #pragma once
@@ -80,9 +79,7 @@ struct ViewDesc
 };
 
 // Луч из пикселя вида. mouse — в пикселях относительно левого верхнего угла вида.
-// Работает и для перспективы, и для ортографии (замена Viewport::screenPointToRay).
-inline void ScreenPointToRay(const CameraData& cam, const glm::ivec2& size, const glm::vec2& mouse,
-                             glm::vec3& outStart, glm::vec3& outDir)
+inline void ScreenPointToRay(const CameraData& cam, const glm::ivec2& size, const glm::vec2& mouse, glm::vec3& outStart, glm::vec3& outDir)
 {
     const float x = 2.0f * mouse.x / float(size.x) - 1.0f;
     const float y = 1.0f - 2.0f * mouse.y / float(size.y);

@@ -63,17 +63,18 @@ void HierarchyPanel::draw()
     
     ImGui::Separator();
 
-    const std::string documentName = activeScene->m_name;
     const bool isPrefab = activeScene->isPrefabContext();
-    ImGui::PushStyleColor(ImGuiCol_Text, isPrefab
-        ? ImVec4(0.60f, 1.00f, 0.79f, 1.0f)
-        : ImVec4(0.60f, 0.78f, 1.00f, 1.0f));
-    ImGui::Text("%s %s: %s",
-                isPrefab ? ICON_MDI_CUBE_OUTLINE : ICON_MDI_FILE_DOCUMENT_OUTLINE,
-                isPrefab ? "Prefab" : "Scene",
-                documentName.empty() ? "Untitled" : documentName.c_str());
-    ImGui::PopStyleColor();
-    ImGui::Separator();
+
+    // const std::string documentName = activeScene->m_name;
+    // ImGui::PushStyleColor(ImGuiCol_Text, isPrefab
+    //     ? ImVec4(0.60f, 1.00f, 0.79f, 1.0f)
+    //     : ImVec4(0.60f, 0.78f, 1.00f, 1.0f));
+    // ImGui::Text("%s %s: %s",
+    //             isPrefab ? ICON_MDI_CUBE_OUTLINE : ICON_MDI_FILE_DOCUMENT_OUTLINE,
+    //             isPrefab ? "Prefab" : "Scene",
+    //             documentName.empty() ? "Untitled" : documentName.c_str());
+    // ImGui::PopStyleColor();
+    // ImGui::Separator();
 
     if (!isPrefab)
     {

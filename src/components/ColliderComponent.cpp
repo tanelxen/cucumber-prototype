@@ -153,7 +153,7 @@ void ColliderComponent::start()
         return;
     }
     
-    // Иначе работаем как неподвижный Static Collider (стена или статичный триггер)
+    // Иначе работаем как неподвижный Static Collider
     JPH::ShapeRefC shape = GetOrCreateShape();
     if (!shape) return;
     
@@ -165,7 +165,7 @@ void ColliderComponent::start()
                                        QuakeToJoltPosition(worldPos),
                                        JPH::Quat(worldRot.x, worldRot.y, worldRot.z, worldRot.w),
                                        JPH::EMotionType::Static,
-                                       isTrigger ? Layers::TRIGGER : layer);
+                                       layer);
     
     if (isTrigger)
     {

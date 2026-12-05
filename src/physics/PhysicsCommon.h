@@ -69,8 +69,7 @@ namespace Layers {
     static constexpr JPH::ObjectLayer CHARACTER_HITBOX      = 2; // Для mInnerBodyLayer
     static constexpr JPH::ObjectLayer INTERACTIVE           = 3; // Двери, платформы, разрушаемые ящики
     static constexpr JPH::ObjectLayer PROJECTILE            = 4; // Физические снаряды (ракеты, гранаты, плазма)
-    static constexpr JPH::ObjectLayer TRIGGER               = 5; // Аптечки, зоны урона, триггеры скриптов
-    static constexpr JPH::ObjectLayer DEBRIS                = 6; // осколки ящиков, гильзы, рэгдоллы
+    static constexpr JPH::ObjectLayer DEBRIS                = 5; // Осколки ящиков, гильзы, рэгдоллы
     static constexpr JPH::ObjectLayer NUM_LAYERS            = 7;
 }
 
@@ -82,7 +81,6 @@ namespace LayerBits {
     static constexpr uint32_t CHARACTER_HITBOX      = ToBit(Layers::CHARACTER_HITBOX);
     static constexpr uint32_t INTERACTIVE           = ToBit(Layers::INTERACTIVE);
     static constexpr uint32_t PROJECTILE            = ToBit(Layers::PROJECTILE);
-    static constexpr uint32_t TRIGGER               = ToBit(Layers::TRIGGER);
     static constexpr uint32_t DEBRIS                = ToBit(Layers::DEBRIS);
     static constexpr uint32_t ALL                   = 0xFFFFFFFF;
 }
@@ -101,7 +99,6 @@ public:
         mObjectToBroadPhase[Layers::CHARACTER_HITBOX]       = BroadPhaseLayers::MOVING;
         mObjectToBroadPhase[Layers::INTERACTIVE]            = BroadPhaseLayers::MOVING;
         mObjectToBroadPhase[Layers::PROJECTILE]             = BroadPhaseLayers::MOVING;
-        mObjectToBroadPhase[Layers::TRIGGER]                = BroadPhaseLayers::MOVING;
         mObjectToBroadPhase[Layers::DEBRIS]                 = BroadPhaseLayers::MOVING;
     }
     
@@ -132,19 +129,16 @@ public:
                 return inLayer2 == Layers::CHARACTER_MOVEMENT || inLayer2 == Layers::INTERACTIVE || inLayer2 == Layers::PROJECTILE || inLayer2 == Layers::DEBRIS;
                 
             case Layers::CHARACTER_MOVEMENT:
-                return inLayer2 == Layers::STATIC || inLayer2 == Layers::INTERACTIVE || inLayer2 == Layers::CHARACTER_HITBOX || inLayer2 == Layers::TRIGGER;
+                return inLayer2 == Layers::STATIC || inLayer2 == Layers::INTERACTIVE || inLayer2 == Layers::CHARACTER_MOVEMENT;
                 
             case Layers::CHARACTER_HITBOX:
-                return inLayer2 == Layers::TRIGGER || inLayer2 == Layers::PROJECTILE;
+                return inLayer2 == Layers::CHARACTER_HITBOX || inLayer2 == Layers::PROJECTILE;
                 
             case Layers::INTERACTIVE:
-                return inLayer2 == Layers::STATIC || inLayer2 == Layers::INTERACTIVE || inLayer2 == Layers::PROJECTILE || inLayer2 == Layers::DEBRIS;
+                return inLayer2 == Layers::STATIC || inLayer2 == Layers::CHARACTER_MOVEMENT || inLayer2 == Layers::INTERACTIVE || inLayer2 == Layers::PROJECTILE || inLayer2 == Layers::DEBRIS;
                 
             case Layers::PROJECTILE:
                 return inLayer2 == Layers::STATIC || inLayer2 == Layers::CHARACTER_HITBOX || inLayer2 == Layers::INTERACTIVE;
-                
-            case Layers::TRIGGER:
-                return inLayer2 == Layers::CHARACTER_MOVEMENT;
                 
             case Layers::DEBRIS:
                 return inLayer2 == Layers::STATIC || inLayer2 == Layers::INTERACTIVE;
@@ -164,7 +158,6 @@ public:
                 return inLayer2 == BroadPhaseLayers::MOVING;
                 
             case Layers::CHARACTER_HITBOX:
-            case Layers::TRIGGER:
                 // Хитбоксам персонажей и триггерам не нужно проверяться со статической картой в BroadPhase
                 return inLayer2 == BroadPhaseLayers::MOVING;
                 

@@ -51,13 +51,6 @@ public:
     void queueComponentDestruction(Component* component);
     void queueEntityDestruction(Entity* entity);
     
-    void lineTrace(struct RaycastHit& outHit,
-                   const glm::vec3& start,
-                   const glm::vec3& direction,
-                   float maxDistance,
-                   Entity* ignoreEntity,
-                   uint32_t mask = 0xFFFFFFFF) const;
-    
     // Открыто для удобства редактора
     std::vector<std::unique_ptr<Entity>> m_entities;
     
@@ -94,7 +87,6 @@ public:
 private:
     std::vector<Component*> m_globalUpdatables;
     std::vector<Component*> m_allComponents;
-    std::vector<ColliderComponent*> m_globalColliders;
     
     void cleanupDeadComponents();
     void cleanupDeadEntities();

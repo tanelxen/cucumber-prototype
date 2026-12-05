@@ -4,8 +4,6 @@
 //
 //  Created by Fedor Artemenkov on 19.03.26.
 //
-//  RenderView = ViewDesc (откуда и куда рисуем) + команды, собранные для этого вида.
-//  RenderViewRequest и ViewAdapter удалены: описание вида живёт в одном месте — ViewDesc.
 //
 
 #pragma once
@@ -37,11 +35,6 @@ namespace RenderDevice {
     handle_t makeTexture(int width, int height, bool hasAlpha, bool srgb, const void* data);
     void deleteTexture(handle_t handle);
     
-    handle_t makeVertexBuffer(long size, void* data);
-    handle_t makeIndexBuffer(long size, void* data);
-    
-    handle_t getWhiteTexture();
-    
     // inline std::vector<glm::vec3> shCoefficients(9, glm::vec3(0.0f));
     
     // Выдаёт пустой RenderView для указанного вида из пула (векторы сохраняют ёмкость между кадрами).
@@ -53,15 +46,6 @@ namespace RenderDevice {
     void flush(ShadowSystem& shadows);
 }
 
-enum class BlendMode
-{
-    Opaque, Mask, Add, Transparent
-};
-
-enum class PipelineType
-{
-    Generic, Grid, FlatShaded
-};
 
 using FeatureMask = uint32_t;
 
@@ -69,24 +53,27 @@ namespace ShaderFeature
 {
     constexpr FeatureMask None            = 0;
     constexpr FeatureMask HasAlbedoMap    = 1 << 0;
-    // constexpr FeatureMask HasNormalMap    = 1 << 1;
-    constexpr FeatureMask HasSkinning     = 1 << 2;
-    constexpr FeatureMask HasShadows      = 1 << 3;
-    // constexpr FeatureMask HasSpherical    = 1 << 4;
-    constexpr FeatureMask HasLightMap     = 1 << 5;
-    constexpr FeatureMask HasAlphaTest    = 1 << 6;
+    constexpr FeatureMask HasSkinning     = 1 << 1;
+    constexpr FeatureMask HasShadows      = 1 << 2;
+    constexpr FeatureMask HasLightMap     = 1 << 3;
+    constexpr FeatureMask HasAlphaTest    = 1 << 4;
 }
 
 namespace RenderLayers
 {
-    const uint32_t Default    = 1 << 0; // 1  (Обычные объекты мира)
-    const uint32_t Static     = 1 << 1; // 2  (BSP геометрия, стены)
-    const uint32_t Weapon     = 1 << 2; // 4  (Оружие в руках игрока)
-    const uint32_t Transparent= 1 << 3; // 8  (Стекла, частицы)
-    const uint32_t UI         = 1 << 4; // 16 (Внутриигровой интерфейс)
+    const uint32_t Default      = 1 << 0; // 1  (Обычные объекты мира)
+    const uint32_t Static       = 1 << 1; // 2  (Статичная геометрия уровня)
+    const uint32_t Weapon       = 1 << 2; // 4  (Оружие в руках игрока)
+    const uint32_t Transparent  = 1 << 3; // 8  (Стекла, частицы)
+    const uint32_t UI           = 1 << 4; // 16 (Внутриигровой интерфейс)
     
     const uint32_t Everything = 0xFFFFFFFF;
 }
+
+enum class BlendMode
+{
+    Opaque, Mask, Add, Transparent
+};
 
 struct RenderCommand
 {
@@ -97,7 +84,6 @@ struct RenderCommand
     unsigned int count = 0;
     
     // Material
-    PipelineType pipeline = PipelineType::Generic;
     FeatureMask featureMask = 0;
     RenderDevice::handle_t baseTexture = 0;
     RenderDevice::handle_t lightMap = 0;
@@ -114,7 +100,7 @@ struct RenderCommand
     uint64_t sortKey = 0;
 };
 
-struct GPUTimeLight
+struct RenderLight
 {
     glm::vec3 position;  // Мировые координаты
     glm::vec3 direction; // Направление (для солнца)
@@ -145,11 +131,10 @@ namespace RenderSort
         return bits;
     }
     
-    // [pipeline:2][blend:2][features:8][texture:20][vao:16][distance:16] — спереди назад
+    // [blend:2][features:8][texture:20][vao:16][distance:16] — спереди назад
     inline uint64_t OpaqueKey(const RenderCommand& c, float distanceSq)
     {
-        return (uint64_t(static_cast<uint32_t>(c.pipeline) & 0x3u) << 62) |
-               (uint64_t(static_cast<uint32_t>(c.blendMode) & 0x3u) << 60) |
+        return (uint64_t(static_cast<uint32_t>(c.blendMode) & 0x3u) << 60) |
                (uint64_t(c.featureMask & 0xFFu) << 52) |
                (uint64_t(c.baseTexture & 0xFFFFFu) << 32) |
                (uint64_t(c.vao & 0xFFFFu) << 16) |
@@ -171,7 +156,7 @@ struct RenderView
 {
     ViewDesc desc;
     
-    std::vector<GPUTimeLight> lights;
+    std::vector<RenderLight> lights;
     
     std::vector<RenderCommand> opaquePass;
     std::vector<RenderCommand> transparentPass;
@@ -201,8 +186,7 @@ struct RenderView
         const float distanceSq = glm::dot(delta, delta);
         
         RenderCommand& stored = translucent ? transparentPass.emplace_back(cmd) : opaquePass.emplace_back(cmd);
-        stored.sortKey = translucent ? RenderSort::TransparentKey(stored, distanceSq)
-                                     : RenderSort::OpaqueKey(stored, distanceSq);
+        stored.sortKey = translucent ? RenderSort::TransparentKey(stored, distanceSq) : RenderSort::OpaqueKey(stored, distanceSq);
     }
     
     void sortCommands()

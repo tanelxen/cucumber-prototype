@@ -294,34 +294,30 @@ static void SetOnTriggerEnter(ColliderComponent* collider, asIScriptFunction* as
 
 void RegisterCollisionComponent(asIScriptEngine* engine)
 {
-    engine->RegisterObjectType("CollisionComponent", 0, asOBJ_REF | asOBJ_NOCOUNT);
-    engine->RegisterObjectProperty("CollisionComponent", "bool enabled", asOFFSET(ColliderComponent, enabled));
+    engine->RegisterObjectType("ColliderComponent", 0, asOBJ_REF | asOBJ_NOCOUNT);
+    engine->RegisterObjectProperty("ColliderComponent", "bool enabled", asOFFSET(ColliderComponent, enabled));
 }
 
+// Поиск по реализациям
 static void Entity_GetScript_Generic(asIScriptGeneric *gen)
 {
-    // 1. Получаем указатель на объект Entity, у которого вызвали метод
     Entity* entity = reinterpret_cast<Entity*>(gen->GetObject());
     
-    // 2. Получаем имя типа T из угловых скобок
     asIScriptFunction* func = gen->GetFunction();
     int typeId = func->GetSubTypeId();
     
-    // Получаем имя типа в виде строки (например, "MyScriptClass")
     asIScriptEngine* engine = gen->GetEngine();
     asITypeInfo* typeInfo = engine->GetTypeInfoById(typeId);
-    std::string typeName = typeInfo->GetName();
     
-    // 3. Вызываем вашу C++ логику (теперь entity у нас уже есть)
-    asIScriptObject* scriptInstance = AngelScriptRuntime::FindScriptObject(entity, typeName);
+    asIScriptObject* scriptInstance = AngelScriptRuntime::FindScriptObject(entity, typeInfo);
     
-    // 4. Безопасно увеличиваем счетчик ссылок и возвращаем
     if (scriptInstance)
     {
         scriptInstance->AddRef();
     }
     gen->SetReturnAddress(scriptInstance);
 }
+
 
 void RegisterEntity(asIScriptEngine* engine)
 {
@@ -347,7 +343,7 @@ void RegisterEntity(asIScriptEngine* engine)
                                  asMETHODPR(Entity, getComponent<MovementComponent>, (), MovementComponent*),
                                  asCALL_THISCALL);
 
-    engine->RegisterObjectMethod("Entity", "CollisionComponent@ GetCollider()",
+    engine->RegisterObjectMethod("Entity", "ColliderComponent@ GetCollider()",
                                  asMETHODPR(Entity, getComponent<ColliderComponent>, (), ColliderComponent*),
                                  asCALL_THISCALL);
 
@@ -378,10 +374,10 @@ void RegisterEntity(asIScriptEngine* engine)
     engine->RegisterFuncdef("void OnTriggerEnterCallback(Entity@ other)");
     //engine->RegisterFuncdef("void OnCollisionEnter(Entity@ other)");
     
-//    engine->RegisterObjectMethod("CollisionComponent", "void SetOnTriggerEnter(OnTriggerEnterCallback@)", asFUNCTION(SetOnTriggerEnter), asCALL_THISCALL);
-    engine->RegisterGlobalFunction("float SetOnTriggerEnter(CollisionComponent@, OnTriggerEnterCallback@)", asFUNCTION(SetOnTriggerEnter), asCALL_CDECL);
+//    engine->RegisterObjectMethod("ColliderComponent", "void SetOnTriggerEnter(OnTriggerEnterCallback@)", asFUNCTION(SetOnTriggerEnter), asCALL_THISCALL);
+    engine->RegisterGlobalFunction("float SetOnTriggerEnter(ColliderComponent@, OnTriggerEnterCallback@)", asFUNCTION(SetOnTriggerEnter), asCALL_CDECL);
     
-//    engine->RegisterObjectProperty("CollisionComponent", "OnTriggerEnterCallback@ onTriggerEnter", asOFFSET(CollisionComponent, onTriggerEnterScript));
-    //engine->RegisterObjectProperty("CollisionComponent", "OnCollisionEnterCallback@ onCollisionEnter", asOFFSET(CollisionComponent, onCollisionEnterScript));
+//    engine->RegisterObjectProperty("CollisionComponent", "OnTriggerEnterCallback@ onTriggerEnter", asOFFSET(ColliderComponent, onTriggerEnterScript));
+    //engine->RegisterObjectProperty("CollisionComponent", "OnCollisionEnterCallback@ onCollisionEnter", asOFFSET(ColliderComponent, onCollisionEnterScript));
 }
 

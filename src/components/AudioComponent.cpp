@@ -32,28 +32,6 @@ void AudioComponent::update(float dt)
 //    }
 }
 
-float AudioComponent::GetCurrentTime() const
-{
-    if (!m_isInitialized) return 0.0f;
-
-    // 1. Получаем абсолютное время проигрывания
-    ma_uint64 absoluteFrames = ma_sound_get_time_in_pcm_frames(&m_sound);
-    ma_uint32 sampleRate = ma_engine_get_sample_rate(AudioSystem::Get().GetEngine());
-    float absoluteTimeInSeconds = (float)absoluteFrames / (float)sampleRate;
-
-    // 2. Получаем длину трека
-    float totalLength = m_length;
-    if (totalLength <= 0.0f) return 0.0f;
-
-    // 3. Если включен лупинг, зацикливаем время математически
-    if (IsLooping()) {
-        return std::fmod(absoluteTimeInSeconds, totalLength);
-    }
-
-    // Если лупинг выключен, miniaudio останавливает трек на его максимальной длине
-    return absoluteTimeInSeconds > totalLength ? totalLength : absoluteTimeInSeconds;
-}
-
 void AudioComponent::save(nlohmann::json& j) const
 {
     j = nlohmann::json{ {"source", path} };
@@ -134,7 +112,29 @@ float AudioComponent::GetLength() const
     return (float)length / (float)sampleRate;
 }
 
-void AudioComponent::SetCurrentTime(float seconds)
+float AudioComponent::GetPlaybackTime() const
+{
+    if (!m_isInitialized) return 0.0f;
+    
+    // 1. Получаем абсолютное время проигрывания
+    ma_uint64 absoluteFrames = ma_sound_get_time_in_pcm_frames(&m_sound);
+    ma_uint32 sampleRate = ma_engine_get_sample_rate(AudioSystem::Get().GetEngine());
+    float absoluteTimeInSeconds = (float)absoluteFrames / (float)sampleRate;
+    
+    // 2. Получаем длину трека
+    float totalLength = m_length;
+    if (totalLength <= 0.0f) return 0.0f;
+    
+    // 3. Если включен лупинг, зацикливаем время математически
+    if (IsLooping()) {
+        return std::fmod(absoluteTimeInSeconds, totalLength);
+    }
+    
+    // Если лупинг выключен, miniaudio останавливает трек на его максимальной длине
+    return absoluteTimeInSeconds > totalLength ? totalLength : absoluteTimeInSeconds;
+}
+
+void AudioComponent::SetPlaybackTime(float seconds)
 {
     if (!m_isInitialized) return;
     ma_uint32 sampleRate = ma_engine_get_sample_rate(AudioSystem::Get().GetEngine());

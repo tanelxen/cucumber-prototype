@@ -18,6 +18,8 @@ enum class ColliderShapeType {
     Capsule
 };
 
+class PhysicsContactListener;
+
 struct ColliderComponent : public Component
 {
     ~ColliderComponent();
@@ -34,9 +36,9 @@ struct ColliderComponent : public Component
     glm::vec3 centerOffset = { 0.0f, 0.0f, 0.0f }; // Смещение центра относительно Transform
     
     glm::vec3 boxHalfExtents = { 16.0f, 16.0f, 16.0f }; // Для Box
-    float sphereRadius = 16.0f;                        // Для Sphere
-    float capsuleRadius = 16.0f;                       // Для Capsule
-    float capsuleHalfHeight = 32.0f;                   // Для Capsule (половина высоты цилиндрической части)
+    float sphereRadius = 16.0f;                         // Для Sphere
+    float capsuleRadius = 16.0f;                        // Для Capsule
+    float capsuleHalfHeight = 32.0f;                    // Для Capsule (половина высоты цилиндрической части)
     
     // Физические параметры
     JPH::ObjectLayer layer = Layers::INTERACTIVE;
@@ -46,9 +48,6 @@ struct ColliderComponent : public Component
     std::function<void(Entity*)> onTriggerEnter;
     std::function<void(Entity*)> onTriggerExit;
     
-    void CallTriggerEnter(Entity* other) { if (onTriggerEnter) onTriggerEnter(other); }
-    void CallTriggerExit(Entity* other)  { if (onTriggerExit)  onTriggerExit(other);  }
-    
     // Создает и кэширует форму Jolt (может вызываться со стороны RigidbodyComponent)
     JPH::ShapeRefC GetOrCreateShape();
     
@@ -57,4 +56,9 @@ struct ColliderComponent : public Component
     PhysicsUserData m_userData;
     
     void DestroyStaticBody();
+    
+private:
+    void CallTriggerEnter(Entity* other) { if (onTriggerEnter) onTriggerEnter(other); }
+    void CallTriggerExit(Entity* other)  { if (onTriggerExit)  onTriggerExit(other);  }
+    friend PhysicsContactListener;
 };

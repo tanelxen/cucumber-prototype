@@ -46,29 +46,28 @@ namespace RenderDevice {
     static size_t viewCount = 0;
     static std::vector<uint32_t> viewOrder;
     
-    static Shader generic;
-    static ShaderVariant flat_shader;
-    static ShaderVariant grid_shader;
-    
-    handle_t whiteTextureId;
-    handle_t normalTextureId;
+    static Shader s_mainShader;
     
     static UniformRing uniformRing;
-    struct UBOLightData {
+    
+    struct UBOLightData
+    {
         glm::vec4 position;  // w = type (0=dir, 1=point)
         glm::vec4 direction; // w = range
         glm::vec4 color;     // w = intensity
         glm::vec4 parameters; // x = spot angle in degrees
     };
     
-    struct UBOLightingBlock {
+    struct UBOLightingBlock
+    {
         UBOLightData lights[MaxLightsPerView];
         int lightCount;
         float padding[3];    // Выравнивание по std140 (16 байт)
     };
     
     // Всё, что нужно проходу отрисовки и одинаково для всех его команд
-    struct PassContext {
+    struct PassContext
+    {
         glm::mat4 viewProj;
         glm::vec3 cameraPos;
         bool hasShadows;
@@ -87,27 +86,12 @@ namespace RenderDevice {
         
         glFrontFace(GL_CCW);
         
-        flat_shader.init("resources/shaders/cube_shaded.glsl");
-        grid_shader.init("resources/shaders/grid.glsl");
-        
-        generic.init("resources/shaders/generic.glsl");
-        
-        {
-            unsigned char pixels[4] = { 255, 255, 255, 255 };
-            whiteTextureId = makeTexture(1, 1, true, true, pixels);
-        }
-        
-        {
-            unsigned char pixels[4] = { 128, 128, 255, 255 };
-            normalTextureId = makeTexture(1, 1, true, true, pixels);
-        }
+        s_mainShader.init("resources/shaders/main.glsl");
         
         uniformRing.init();
 
         GLState::invalidate();
     }
-    
-    handle_t getWhiteTexture() { return whiteTextureId; }
     
     handle_t makeTexture(int width, int height, bool hasAlpha, bool standard, const void* data)
     {
@@ -151,48 +135,13 @@ namespace RenderDevice {
         GLState::invalidate();   // кэш привязок мог хранить это имя, а GL переиспользует имена
     }
     
-    handle_t makeVertexBuffer(long size, void* data)
-    {
-        GLuint id;
-        
-        glGenBuffers(1, &id);
-        glBindBuffer(GL_ARRAY_BUFFER, id);
-        glBufferData(GL_ARRAY_BUFFER, size, data, GL_STATIC_DRAW);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        
-        return id;
-    }
-    
-    handle_t makeIndexBuffer(long size, void* data)
-    {
-        GLuint id;
-        
-        glGenBuffers(1, &id);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, id);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, size, data, GL_STATIC_DRAW);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-        
-        return id;
-    }
-    
     // -----------------------------------------------------------------------------------------
     // Основной проход
     // -----------------------------------------------------------------------------------------
     
     static ShaderVariant* resolveShader(const RenderCommand& cmd, bool hasShadows)
     {
-        switch (cmd.pipeline)
-        {
-            case PipelineType::Generic:
-                return generic.getVariant(cmd.featureMask | (hasShadows ? ShaderFeature::HasShadows : 0));
-                
-            case PipelineType::FlatShaded:
-                return &flat_shader;
-                
-            case PipelineType::Grid:
-                return &grid_shader;
-        }
-        return nullptr;
+        return s_mainShader.getVariant(cmd.featureMask | (hasShadows ? ShaderFeature::HasShadows : 0));
     }
     
     static void applyRenderState(const RenderCommand& cmd)
@@ -233,7 +182,6 @@ namespace RenderDevice {
     static void drawPass(const PassContext& ctx, const std::vector<RenderCommand>& commands)
     {
         ShaderVariant* shader = nullptr;
-        PipelineType lastPipeline = PipelineType::Generic;
         FeatureMask lastMask = 0;
         
         unsigned int lastProgram = 0xFFFFFFFFu;
@@ -244,16 +192,17 @@ namespace RenderDevice {
         
         for (const RenderCommand& cmd : commands)
         {
-            // Шейдер переопределяем только при смене (pipeline, features)
-            if (!shader || cmd.pipeline != lastPipeline || cmd.featureMask != lastMask)
+            // Шейдер переопределяем только при смене (features)
+            if (!shader || cmd.featureMask != lastMask)
             {
                 shader = resolveShader(cmd, ctx.hasShadows);
+                
                 if (!shader || !shader->isValid())
                 {
                     shader = nullptr;
                     continue;
                 }
-                lastPipeline = cmd.pipeline;
+
                 lastMask = cmd.featureMask;
                 
                 if (shader->getProgramId() != lastProgram)
@@ -266,8 +215,6 @@ namespace RenderDevice {
             }
             
             const ShaderVariant::Locations& loc = shader->locations();
-            // const float alphaCutoff = cmd.blendMode == BlendMode::Mask ? 0.5f : 0.0f;
-            // shader->setUniformAt(loc.alphaCutoff, alphaCutoff);
             
             if (!transformValid || std::memcmp(&lastTransform, &cmd.transform, sizeof(glm::mat4)) != 0)
             {
@@ -288,7 +235,7 @@ namespace RenderDevice {
                 GLState::bindTexture2D(1, cmd.lightMap);
             }
             
-            if (cmd.pipeline != PipelineType::Grid && (!colorValid || cmd.color != lastColor))
+            if (!colorValid || cmd.color != lastColor)
             {
                 shader->setUniformAt(loc.color, cmd.color);
                 lastColor = cmd.color;
@@ -375,7 +322,7 @@ namespace RenderDevice {
         // Точечные и прожекторные карты уже готовы (ShadowSystem::renderQueued, раз за кадр и с кэшем).
         // Здесь только солнце: оно зависит от камеры этого вида. Оверлейные виды берут уже готовую карту.
         const bool hasShadows = shadows.ready() && std::any_of(view.lights.begin(), view.lights.end(),
-            [](const GPUTimeLight& l) { return l.shadowSlot >= 0; });
+            [](const RenderLight& l) { return l.shadowSlot >= 0; });
         
         shadows.renderSun(view.sun);
         
@@ -413,10 +360,10 @@ namespace RenderDevice {
                 break;
         }
         
-        if ((desc.flags & ViewFlag::Sky) && desc.clear == ClearMode::ColorDepth)
-        {
+//        if ((desc.flags & ViewFlag::Sky) && desc.clear == ClearMode::ColorDepth)
+//        {
 //            g_sky.draw(desc.camera.view, desc.camera.proj);
-        }
+//        }
         
         // ---- Сцена ----
         uploadLights(view);
@@ -510,7 +457,6 @@ namespace RenderDevice {
             viewCount = 0;
         }
         
-        // Очереди чистим ВСЕГДА, даже когда видов нет (все панели свёрнуты): иначе гизмо и спрайты копились бы вечно
         GizmoRender::Get().Clear();
         OverlayRender::Get().Clear();
         SpriteRenderer::Clear();
